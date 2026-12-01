@@ -8,6 +8,8 @@ const sb = supabase.createClient(window.FC_CONFIG.supabaseUrl, window.FC_CONFIG.
 const UNSPLASH = { attieke: "photo-1665332195309-9d75071138f0", robe: "photo-1709809081557-78f803ce93a0", sac: "photo-1605733513597-a8f8341084e6", collier: "photo-1783541507490-edb026e2a961", telephone: "photo-1511707171634-5f897ff02aa9", blender: "photo-1622818426197-d54f85b88690", parfum: "photo-1587017539504-67cfbddac569", immo: "photo-1580587771525-78b9dba3b914", hotel: "photo-1611892440504-42a792e24d32", menuiserie: "photo-1561297331-a9c00b9c2c44", outils: "photo-1581783898377-1c85bf937427", voiture: "photo-1550355291-bbee04a92027", ordinateur: "photo-1541807084-5c52b6b3adef" };
 for (const k in UNSPLASH) IMG[k] = "https://images.unsplash.com/" + UNSPLASH[k] + "?w=640&q=70&auto=format&fit=crop";
 const CATS = ["Tout", "Immobilier", "Services", "Gastronomie", "Mode", "Téléphones", "Bijoux & Montres", "Beauté", "Électroménager", "Maison", "Informatique", "Auto & Moto", "Bébé"];
+/* Joyau : métiers des prestataires de services */
+const SERVICE_CATS = ["Plomberie", "Électricité", "Menuiserie", "Maçonnerie & BTP", "Peinture & décoration", "Froid & climatisation", "Faniko & pressing", "Couture", "Coiffure & beauté", "Traiteur & événementiel", "Cours & formation", "Informatique & dépannage", "Transport & déménagement", "Nettoyage", "Autre service"];
 const PROFILE_COLS = "id,nom,prenoms,profession,entreprise,photo_url,eglise,assemblee,ville,status,role";
 
 /* Mode « Joyau seul » : ouvert par le lien /joyau (application Joyau installée à part) */
@@ -107,6 +109,8 @@ async function signedUrl(bucket, path) { const d = await q(sb.storage.from(bucke
 
 /* Formats */
 function fmt(n) { return String(Math.round(n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, " ") + " FCFA"; }
+/* Prix d'une annonce Joyau : prix fixe, « à partir de » ou « sur devis » (services) */
+function priceLabel(p) { return p && p.kind === "service" ? (p.price_mode === "devis" ? "Sur devis" : p.price_mode === "des" ? "À partir de " + fmt(p.price) : fmt(p.price)) : fmt(p && p.price); }
 function ago(d) {
   const s = (Date.now() - new Date(d).getTime()) / 1000;
   if (s < 60) return "à l'instant";
@@ -214,6 +218,7 @@ const ICONS = {
   store: '<path d="M4 9l1.5-5h13L20 9"/><path d="M4 9h16v2a3 3 0 0 1-5 2 3 3 0 0 1-6 0 3 3 0 0 1-5-2z"/><path d="M5 13v7h14v-7"/>',
   wa: '<path d="M3 21l1.65-4.5A9 9 0 1 1 8 20.3L3 21z"/><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1-1.5-2-1-1 .8a4 4 0 0 1-1.8-1.8l.8-1-1-2z"/>',
   tool: '<path d="M14.5 6.5a4 4 0 0 0 5 5L12 19a2.1 2.1 0 0 1-3-3z"/><path d="M14.5 6.5L17 4l3 3-2.5 2.5"/>',
+  wrench: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
   building: '<path d="M4 21V5l8-3v19"/><path d="M12 9h8v12"/><path d="M7 8h2M7 12h2M7 16h2M15 13h2M15 17h2"/>',
   calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
   star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.5 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',

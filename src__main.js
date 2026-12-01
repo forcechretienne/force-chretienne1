@@ -197,7 +197,7 @@ function AdminShops() {
   const done = async r => { try { await q(sb.from("reports").update({ status: "done" }).eq("id", r.id)); toast("Signalement traité."); refresh(); } catch (e) { fail(e); } };
   const all = sh.data || [], pend = all.filter(x => x.status === "pending"), others = all.filter(x => x.status !== "pending"), reps = rp.data || [];
   const who = x => { const p = x.profiles || {}; return html`<span class="tiny muted" style="line-height:1.5">${p.nom ? fullName(p) + " · " : ""}${p.account_type === "seller" ? "Vendeur Joyau" : "Membre Force Chrétienne"}${x.verified ? " (vérifié)" : ""}<br />WhatsApp ${x.whatsapp}${p.mail ? " · " + p.mail : ""}</span>`; };
-  const head = x => html`<span class="row"><span class="logo-sq" style="width:44px;height:44px;background:#1D4ED8">${initials(x.name)}</span><span class="grow" style="min-width:0"><b>${x.name}</b><br /><span class="small muted">${x.city || ""} · ${ago(x.created_at)}</span></span></span>`;
+  const head = x => html`<span class="row"><span class="logo-sq" style="width:44px;height:44px;background:#1D4ED8">${initials(x.name)}</span><span class="grow" style="min-width:0"><b>${x.name}</b> <span class="pill pill-j">${x.kind === "services" ? "Prestataire" + (x.metier ? " · " + x.metier : "") : "Boutique"}</span><br /><span class="small muted">${x.kind === "services" ? (x.zone || x.city || "") : (x.city || "")} · ${ago(x.created_at)}</span></span></span>`;
   return html`<div class="col" style="gap:10px">
     <div class="section-title" style="margin:4px 0 0"><h2 style="font-size:17px">À valider (${pend.length})</h2></div>
     <p class="small muted" style="margin-top:-4px">Une boutique validée publie ensuite ses produits instantanément.</p>
@@ -211,7 +211,7 @@ function AdminShops() {
       <span class="row" style="gap:8px">${(r.product_id || r.shop_id) && html`<button class="btn btn-line btn-sm grow" onClick=${() => r.product_id ? push("product", { id: r.product_id }) : push("seller", { id: r.shop_id })}>Voir</button>`}<button class="btn btn-ghost btn-sm grow" onClick=${() => done(r)}>Marquer traité</button></span></div>`)}
     ${!rp.loading && !reps.length && html`<span class="small muted">Aucun signalement ouvert.</span>`}
     <div class="section-title" style="margin:14px 0 0"><h2 style="font-size:17px">Toutes les boutiques (${others.length})</h2></div>
-    ${others.map(x => html`<div key=${x.id} class="list-row"><span class="grow col" style="min-width:0;gap:2px"><b class="small">${x.name} <span class=${"pill " + (x.status === "active" ? "pill-ok" : "pill-grey")}>${x.status === "active" ? "En ligne" : "Suspendue"}</span></b>${who(x)}</span>
+    ${others.map(x => html`<div key=${x.id} class="list-row"><span class="grow col" style="min-width:0;gap:2px"><b class="small">${x.name} <span class="pill pill-j">${x.kind === "services" ? "Prestataire" : "Boutique"}</span> <span class=${"pill " + (x.status === "active" ? "pill-ok" : "pill-grey")}>${x.status === "active" ? "En ligne" : "Suspendue"}</span></b>${who(x)}</span>
       ${x.status === "active" ? html`<button class="btn btn-line btn-sm" onClick=${() => openSheet("confirm", { title: "Suspendre « " + x.name + " » ?", text: "La boutique et tous ses produits disparaissent de Joyau jusqu'à sa réactivation. Le vendeur est prévenu.", ok: "Suspendre", fn: () => setStatus(x, "suspended") })}>Suspendre</button>` : html`<button class="btn btn-ghost btn-sm" onClick=${() => setStatus(x, "active")}>Réactiver</button>`}</div>`)}
   </div>`;
 }
@@ -258,8 +258,9 @@ function OverlayView({ o }) {
     case "product": return html`<${Product} id=${o.id} />`;
     case "seller": return html`<${Seller} id=${o.id} />`;
     case "favs": return html`<${Favs} />`;
-    case "shop": return html`<${Shop} />`;
-    case "shopEdit": return html`<${ShopForm} edit />`;
+    case "shop": return html`<${Shop} kind=${o.kind} />`;
+    case "shopEdit": return html`<${ShopForm} edit kind=${o.kind} />`;
+    case "shopNew": return html`<${ShopForm} kind=${o.kind} />`;
     case "productForm": return html`<${ProductForm} shop=${o.shop} edit=${o.edit} />`;
     case "sellerAuth": return html`<${SellerAuth} mode=${o.mode} />`;
     case "editProfile": return html`<${EditProfile} />`;
@@ -274,7 +275,7 @@ function SheetView({ s }) {
   switch (s.type) {
     case "join": return html`<${JoinPrompt} what=${s.what} />`;
     case "job": return html`<${JobSheet} j=${s.j} />`;
-    case "wa": return html`<${WaSheet} msg=${s.msg} num=${s.num} seller=${s.seller} />`;
+    case "wa": return html`<${WaSheet} msg=${s.msg} num=${s.num} seller=${s.seller} title=${s.title} />`;
     case "newMsg": return html`<${NewMsgSheet} />`;
     case "confirm": return html`<${ConfirmSheet} ...${s} />`;
     case "installJoyau": return html`<${InstallJoyauSheet} />`;

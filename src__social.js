@@ -58,12 +58,12 @@ function PostCard({ p }) {
 
 function HomeTab() {
   const posts = useData("posts", () => q(sb.from("posts").select(POST_SEL).order("created_at", { ascending: false }).limit(40)));
-  const prods = useData("joyau-strip", () => q(sb.from("products").select("id,name,price,photo_url").eq("status", "online").order("created_at", { ascending: false }).limit(8)));
+  const prods = useData("joyau-strip", () => q(sb.from("products").select("id,name,price,photo_url,kind,price_mode").eq("status", "online").order("created_at", { ascending: false }).limit(8)));
   const job = useData("home-job", () => q(sb.from("jobs").select("*").eq("status", "online").order("created_at", { ascending: false }).limit(1)));
   const list = posts.data || [];
   const strip = html`${(prods.data || []).length > 0 && html`<section style="padding:16px 16px 18px;border-bottom:8px solid var(--soft);margin:0 -16px" class="j-scope">
       <div class="row" style="justify-content:space-between;margin-bottom:12px"><${JoyauLogo} slogan=${false} /><button class="link" onClick=${() => go("joyau")}>Voir la boutique</button></div>
-      <div class="hscroll">${prods.data.map(p => html`<button key=${p.id} class="pcard" style="width:150px;flex:none" onClick=${() => push("product", { id: p.id })}><span class="ph" style="height:104px"><img class="photo" src=${p.photo_url} alt=${p.name} loading="lazy" /></span><span class="nm">${p.name}</span><span class="pr">${fmt(p.price)}</span></button>`)}</div>
+      <div class="hscroll">${prods.data.map(p => html`<button key=${p.id} class="pcard" style="width:150px;flex:none" onClick=${() => push("product", { id: p.id })}><span class="ph" style="height:104px"><img class="photo" src=${p.photo_url} alt=${p.name} loading="lazy" /></span><span class="nm">${p.name}</span><span class="pr">${priceLabel(p)}</span></button>`)}</div>
     </section>`}`;
   const jobBlock = html`${job.data && job.data[0] && html`<section style="padding:16px;border-bottom:8px solid var(--soft);margin:0 -16px">
       <div class="row" style="justify-content:space-between;margin-bottom:10px"><b class="kind-tag">Offre d'emploi validée</b><button class="link" onClick=${() => { UI.opp = "jobs"; go("opps"); }}>Toutes les offres</button></div>

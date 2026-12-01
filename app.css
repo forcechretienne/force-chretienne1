@@ -255,6 +255,28 @@ textarea.input { height: auto; min-height: 110px; padding: 12px 14px; resize: ve
 @keyframes spin { to { transform: rotate(360deg); } }
 .btn[disabled] .spin.sm { opacity: 1; }
 
+/* Joyau : prestations de services */
+.sv-choice { display: grid; gap: 12px; }
+.sv-thumbs { display: flex; flex-wrap: wrap; gap: 8px; }
+.sv-thumbs .upload { flex: 1 1 100%; }
+.sv-thumb { position: relative; width: 76px; height: 76px; border-radius: 14px; overflow: hidden; background: var(--j-soft); flex: none; }
+.sv-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.sv-thumb button { position: absolute; top: 4px; right: 4px; width: 24px; height: 24px; border-radius: 999px; border: 0; background: rgba(255,255,255,0.95); display: flex; align-items: center; justify-content: center; padding: 0; }
+.sv-hero { position: relative; overflow: hidden; margin-top: 14px; border-radius: 24px; background: #1D4ED8; color: #fff; padding: 22px 18px; display: flex; align-items: center; gap: 14px; }
+.sv-hero h2 { font-size: 23px; line-height: 1.1; }
+.sv-hero::after { content: ""; position: absolute; right: -60px; top: -80px; width: 200px; height: 200px; border-radius: 999px; border: 32px solid #2563EB; }
+.sv-hero-ic { position: relative; z-index: 1; flex: none; width: 84px; height: 84px; border-radius: 24px; background: #FFC93C; display: flex; align-items: center; justify-content: center; transform: rotate(-6deg); box-shadow: 0 12px 26px rgba(11,27,63,0.3); }
+.sv-gal { display: flex; gap: 8px; padding: 10px 16px 0; overflow-x: auto; }
+.sv-gal button { flex: none; width: 64px; height: 64px; border-radius: 12px; overflow: hidden; border: 2px solid transparent; padding: 0; background: var(--j-soft); }
+.sv-gal button.on { border-color: var(--j-blue); }
+.sv-gal img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.sv-info { display: grid; gap: 8px; }
+.sv-cta { flex-wrap: wrap; }
+.sv-cta .grow { flex: 1 1 200px; }
+.sv-cta .btn { flex: 1 1 100%; }
+.sv-info > div { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 14px; background: var(--j-soft); font-size: 14px; line-height: 1.45; }
+.sv-info > div:empty { display: none; }
+
 /* =====================================================================
    VERSION ORDINATEUR (1024 px et plus)
    Tout ce qui suit ne s'applique qu'aux grands écrans : la version téléphone ne change pas.
@@ -343,6 +365,16 @@ textarea.input { height: auto; min-height: 110px; padding: 12px 14px; resize: ve
   .desk .overlay .pgrid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .desk .prod-grid .pgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
+  .sv-choice { grid-template-columns: 1fr 1fr; gap: 16px; }
+  .sv-hero { padding: 40px 56px; border-radius: 28px; }
+  .sv-hero h2 { font-size: 38px; }
+  .sv-hero-ic { width: 130px; height: 130px; border-radius: 34px; margin-left: auto; margin-right: 40px; }
+  .prod-grid .prod-ph-wrap { position: sticky; top: 0; margin: 22px 0 22px 26px; }
+  .prod-ph-wrap .prod-ph { margin: 0 !important; position: static !important; }
+  .prod-ph-wrap .sv-gal { padding: 10px 0 0; }
+  .sv-info { grid-template-columns: 1fr 1fr; }
+  .sv-cta { flex-wrap: nowrap; }
+  .sv-cta .btn { flex: none; }
   /* Accueil (non connecté) : deux colonnes */
   .desk .welcome { max-width: 520px; margin: 40px auto; min-height: auto; border-radius: 28px; box-shadow: 0 20px 60px rgba(35,38,45,0.10); }
   .desk .welcome.w-home { max-width: 1120px; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); grid-template-rows: auto 1fr; min-height: 620px; margin: max(48px, calc(50vh - 330px)) auto; }

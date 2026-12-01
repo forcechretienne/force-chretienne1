@@ -941,5 +941,67 @@ begin
 end $$;
 
 
+-- ---------------------------------------------------------------------
+-- 16. Joyau : boutiques (produits) et espaces prestataires (services) distincts
+-- ---------------------------------------------------------------------
+alter table public.shops add column if not exists kind text not null default 'boutique';
+alter table public.shops add column if not exists metier text not null default '';
+alter table public.shops add column if not exists zone text not null default '';
+alter table public.shops add column if not exists experience text not null default '';
+do $$ begin
+  alter table public.shops add constraint shops_kind_chk check (kind in ('boutique','services'));
+exception when duplicate_object then null; end $$;
+-- Un vendeur peut avoir une boutique ET un espace prestataire (un de chaque)
+alter table public.shops drop constraint if exists shops_owner_key;
+do $$ begin
+  alter table public.shops add constraint shops_owner_kind_key unique (owner, kind);
+exception when duplicate_object or duplicate_table then null; end $$;
+
+alter table public.products add column if not exists kind text not null default 'produit';
+alter table public.products add column if not exists price_mode text not null default 'fixe';
+alter table public.products add column if not exists zone text not null default '';
+alter table public.products add column if not exists delai text not null default '';
+alter table public.products add column if not exists photos text[] not null default '{}';
+do $$ begin
+  alter table public.products add constraint products_kind_chk check (kind in ('produit','service'));
+exception when duplicate_object then null; end $$;
+do $$ begin
+  alter table public.products add constraint products_price_mode_chk check (price_mode in ('fixe','des','devis'));
+exception when duplicate_object then null; end $$;
+
+-- Le type d'annonce suit toujours le type de l'espace (boutique → produit, prestataire → service)
+create or replace function public.products_kind() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  select case when s.kind = 'services' then 'service' else 'produit' end into new.kind from public.shops s where s.id = new.shop_id;
+  if new.kind = 'produit' then new.price_mode := 'fixe'; end if;
+  if new.price_mode = 'devis' then new.price := 0; end if;
+  return new;
+end $$;
+drop trigger if exists trg_products_kind on public.products;
+create trigger trg_products_kind before insert or update on public.products
+for each row execute function public.products_kind();
+
+-- Notifications adaptées : boutique ou espace prestataire
+create or replace function public.on_shop_status() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare v_what text;
+begin
+  v_what := case when new.kind = 'services' then 'Votre espace prestataire' else 'Votre boutique' end;
+  if tg_op = 'INSERT' then
+    if new.status = 'pending' then
+      perform public.notify_admins(case when new.kind = 'services' then 'Nouveau prestataire Joyau à valider : « ' else 'Nouvelle boutique Joyau à valider : « ' end || new.name || ' » (' || coalesce(nullif(new.metier, ''), new.city, '') || ').');
+    end if;
+  elsif new.status <> old.status then
+    if new.status = 'active' then
+      perform public.notify(new.owner, 'joyau', v_what || ' « ' || new.name || ' » est validé' || case when new.kind = 'services' then '' else 'e' end || ' : vos annonces sont maintenant visibles sur Joyau.', 'shop');
+    elsif new.status = 'suspended' then
+      perform public.notify(new.owner, 'joyau', v_what || ' « ' || new.name || ' » a été suspendu' || case when new.kind = 'services' then '' else 'e' end || '. Contactez le service client Joyau pour en savoir plus.', 'shop');
+    end if;
+  end if;
+  return new;
+end $$;
+
+
 -- Fin. Vérification : la requête suivante doit afficher les deux e-mails administrateurs.
 select email as administrateurs from public.admin_emails;

@@ -32,6 +32,11 @@ Application web mobile (PWA) : Force Chrétienne (réseau social des professionn
 - Dans Force Chrétienne, l'onglet Joyau reste comme avant.
 - À faire plus tard : une adresse web propre à Joyau.
 
+## Joyau : produits et services
+- Deux types d'espaces vendeur : boutique (shops.kind = 'boutique', produits) et espace prestataire (shops.kind = 'services', services). Un vendeur peut avoir les deux.
+- Un service : tarif « à partir de », fixe ou « sur devis » (products.price_mode), zone, délai, photos de réalisations (products.photos). Bouton « Demander un devis sur WhatsApp ».
+- Rubrique « Prestations de services » séparée dans Joyau, avec tri par métier (SERVICE_CATS).
+
 ## Fichiers
 - **Sources à modifier** : `src__core.js` (socle, cache, icônes, composants), `src__auth.js` (comptes, inscription, adhésion), `src__social.js` (fil, réseau, profils, messagerie, notifications), `src__opps.js` (emplois, services, affaires), `src__joyau.js` (marketplace, boutiques), `src__main.js` (profil, admin, navigation, installation), `src__app.css` (styles), `tpl__index.html`, `tpl__joyau.html`, `tpl__sw.js`, `img__*.svg` (illustrations).
 - **Fichiers générés** (ne pas modifier à la main) : `app.js`, `app.css`, `index.html`, `joyau.html`, `sw.js` → produits par `python3 build.py`.

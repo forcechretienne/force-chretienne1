@@ -10,6 +10,8 @@ const sb = supabase.createClient(window.FC_CONFIG.supabaseUrl, window.FC_CONFIG.
 const UNSPLASH = { attieke: "photo-1665332195309-9d75071138f0", robe: "photo-1709809081557-78f803ce93a0", sac: "photo-1605733513597-a8f8341084e6", collier: "photo-1783541507490-edb026e2a961", telephone: "photo-1511707171634-5f897ff02aa9", blender: "photo-1622818426197-d54f85b88690", parfum: "photo-1587017539504-67cfbddac569", immo: "photo-1580587771525-78b9dba3b914", hotel: "photo-1611892440504-42a792e24d32", menuiserie: "photo-1561297331-a9c00b9c2c44", outils: "photo-1581783898377-1c85bf937427", voiture: "photo-1550355291-bbee04a92027", ordinateur: "photo-1541807084-5c52b6b3adef" };
 for (const k in UNSPLASH) IMG[k] = "https://images.unsplash.com/" + UNSPLASH[k] + "?w=640&q=70&auto=format&fit=crop";
 const CATS = ["Tout", "Immobilier", "Services", "Gastronomie", "Mode", "Téléphones", "Bijoux & Montres", "Beauté", "Électroménager", "Maison", "Informatique", "Auto & Moto", "Bébé"];
+/* Joyau : métiers des prestataires de services */
+const SERVICE_CATS = ["Plomberie", "Électricité", "Menuiserie", "Maçonnerie & BTP", "Peinture & décoration", "Froid & climatisation", "Faniko & pressing", "Couture", "Coiffure & beauté", "Traiteur & événementiel", "Cours & formation", "Informatique & dépannage", "Transport & déménagement", "Nettoyage", "Autre service"];
 const PROFILE_COLS = "id,nom,prenoms,profession,entreprise,photo_url,eglise,assemblee,ville,status,role";
 
 /* Mode « Joyau seul » : ouvert par le lien /joyau (application Joyau installée à part) */
@@ -109,6 +111,8 @@ async function signedUrl(bucket, path) { const d = await q(sb.storage.from(bucke
 
 /* Formats */
 function fmt(n) { return String(Math.round(n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, " ") + " FCFA"; }
+/* Prix d'une annonce Joyau : prix fixe, « à partir de » ou « sur devis » (services) */
+function priceLabel(p) { return p && p.kind === "service" ? (p.price_mode === "devis" ? "Sur devis" : p.price_mode === "des" ? "À partir de " + fmt(p.price) : fmt(p.price)) : fmt(p && p.price); }
 function ago(d) {
   const s = (Date.now() - new Date(d).getTime()) / 1000;
   if (s < 60) return "à l'instant";
@@ -216,6 +220,7 @@ const ICONS = {
   store: '<path d="M4 9l1.5-5h13L20 9"/><path d="M4 9h16v2a3 3 0 0 1-5 2 3 3 0 0 1-6 0 3 3 0 0 1-5-2z"/><path d="M5 13v7h14v-7"/>',
   wa: '<path d="M3 21l1.65-4.5A9 9 0 1 1 8 20.3L3 21z"/><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1-1.5-2-1-1 .8a4 4 0 0 1-1.8-1.8l.8-1-1-2z"/>',
   tool: '<path d="M14.5 6.5a4 4 0 0 0 5 5L12 19a2.1 2.1 0 0 1-3-3z"/><path d="M14.5 6.5L17 4l3 3-2.5 2.5"/>',
+  wrench: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
   building: '<path d="M4 21V5l8-3v19"/><path d="M12 9h8v12"/><path d="M7 8h2M7 12h2M7 16h2M15 13h2M15 17h2"/>',
   calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
   star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.5 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
@@ -652,12 +657,12 @@ function PostCard({ p }) {
 
 function HomeTab() {
   const posts = useData("posts", () => q(sb.from("posts").select(POST_SEL).order("created_at", { ascending: false }).limit(40)));
-  const prods = useData("joyau-strip", () => q(sb.from("products").select("id,name,price,photo_url").eq("status", "online").order("created_at", { ascending: false }).limit(8)));
+  const prods = useData("joyau-strip", () => q(sb.from("products").select("id,name,price,photo_url,kind,price_mode").eq("status", "online").order("created_at", { ascending: false }).limit(8)));
   const job = useData("home-job", () => q(sb.from("jobs").select("*").eq("status", "online").order("created_at", { ascending: false }).limit(1)));
   const list = posts.data || [];
   const strip = html`${(prods.data || []).length > 0 && html`<section style="padding:16px 16px 18px;border-bottom:8px solid var(--soft);margin:0 -16px" class="j-scope">
       <div class="row" style="justify-content:space-between;margin-bottom:12px"><${JoyauLogo} slogan=${false} /><button class="link" onClick=${() => go("joyau")}>Voir la boutique</button></div>
-      <div class="hscroll">${prods.data.map(p => html`<button key=${p.id} class="pcard" style="width:150px;flex:none" onClick=${() => push("product", { id: p.id })}><span class="ph" style="height:104px"><img class="photo" src=${p.photo_url} alt=${p.name} loading="lazy" /></span><span class="nm">${p.name}</span><span class="pr">${fmt(p.price)}</span></button>`)}</div>
+      <div class="hscroll">${prods.data.map(p => html`<button key=${p.id} class="pcard" style="width:150px;flex:none" onClick=${() => push("product", { id: p.id })}><span class="ph" style="height:104px"><img class="photo" src=${p.photo_url} alt=${p.name} loading="lazy" /></span><span class="nm">${p.name}</span><span class="pr">${priceLabel(p)}</span></button>`)}</div>
     </section>`}`;
   const jobBlock = html`${job.data && job.data[0] && html`<section style="padding:16px;border-bottom:8px solid var(--soft);margin:0 -16px">
       <div class="row" style="justify-content:space-between;margin-bottom:10px"><b class="kind-tag">Offre d'emploi validée</b><button class="link" onClick=${() => { UI.opp = "jobs"; go("opps"); }}>Toutes les offres</button></div>
@@ -1133,7 +1138,7 @@ if (JOYAU_MODE) {
   HERO[1].text = "Les créateurs d'ici";
   ADS2.forEach(x => { if (x.tag === "HIGH-TECH") x.text = "Téléphones et accessoires de nos vendeurs"; });
 }
-const PROD_SEL = "*, shops(id,name,city,whatsapp,owner,verified,status)";
+const PROD_SEL = "*, shops(id,name,city,whatsapp,owner,verified,status,kind,metier,zone,experience)";
 const fetchProducts = () => q(sb.from("products").select(PROD_SEL).eq("status", "online").order("created_at", { ascending: false }).limit(300));
 
 function runAct(a) {
@@ -1295,7 +1300,7 @@ function ProductCard({ p }) {
   return html`<div style="position:relative">
     <button class="pcard" style="width:100%" onClick=${() => push("product", { id: p.id })}>
       <span class="ph"><img class="photo" src=${p.photo_url} alt=${p.name} loading="lazy" /><span class="cat">${p.cat === "Services" ? "Service" : p.cat}</span></span>
-      <span class="nm">${p.name}</span><span class="sl">${shop.name || ""}${shop.city ? " · " + shop.city : ""}</span><span class="pr">${fmt(p.price)}</span>
+      <span class="nm">${p.name}</span><span class="sl">${shop.name || ""}${p.kind === "service" ? (p.zone || shop.zone ? " · " + (p.zone || shop.zone) : "") : shop.city ? " · " + shop.city : ""}</span><span class="pr">${priceLabel(p)}</span>
     </button>
     <button class="fav" aria-label=${fav ? "Retirer des favoris" : "Ajouter aux favoris"} aria-pressed=${fav} onClick=${() => toggleFav(p.id)}><${Icon} n="heart" s=${17} c=${fav ? "#D62839" : "#0B1B3F"} fill=${fav ? "#D62839" : "none"} /></button>
   </div>`;
@@ -1322,7 +1327,7 @@ function JoyauTop({ hasShop }) {
       <span class="grow"><${JoyauLogo} slogan=${JOYAU_MODE || !isMember()} /></span>
       ${JOYAU_MODE && !isStandalone() && html`<button class="icon-btn" style="background:#FFF7DD" aria-label="Installer Joyau sur l'écran d'accueil" onClick=${installJoyau}><${Icon} n="download" s=${20} c="#1F3FC4" /></button>`}
       <button class="icon-btn" style="background:var(--j-soft)" aria-label=${"Mes favoris" + (n ? ", " + n : "")} onClick=${() => push("favs")}><${Icon} n="heart" s=${20} c="#0B1B3F" />${n ? html`<span class="badge">${n}</span>` : ""}</button>
-      <button class="btn btn-sm" style="background:#D62839;color:#fff;padding:0 12px" onClick=${openShop}><${Icon} n="store" s=${17} />${hasShop ? "Ma boutique" : "Vendre"}</button>
+      <button class="btn btn-sm" style="background:#D62839;color:#fff;padding:0 12px" onClick=${openShop}><${Icon} n="store" s=${17} />${hasShop ? "Mon espace" : "Vendre"}</button>
     </div>
     <div class="search"><${Icon} n="search" s=${19} c="#55607A" /><input id="j-q" class="input" style="background:var(--j-soft)" value=${UI.jq || ""} onInput=${e => { UI.jq = e.target.value; rerender(); }} placeholder="Rechercher un produit, un service, un bien…" /></div>
   </div>`;
@@ -1332,17 +1337,20 @@ function JoyauTab() {
   const cat = UI.jcat || "Tout";
   const qq = (UI.jq || "").toLowerCase().trim();
   const prods = useData("products", fetchProducts);
-  const myShop = useData("my-shop", () => uid() ? q(sb.from("shops").select("*").eq("owner", uid()).maybeSingle()) : Promise.resolve(null));
-  const online = prods.data || [];
-  const list = online.filter(p => (cat === "Tout" || p.cat === cat) && (!qq || [p.name, p.cat, p.description, p.shops && p.shops.name, p.shops && p.shops.city].join(" ").toLowerCase().includes(qq)));
+  const myShops = useData("my-shops", fetchMyShops);
+  const all = prods.data || [];
+  const online = all.filter(p => p.kind !== "service");
+  const servs = all.filter(p => p.kind === "service");
+  const match = p => !qq || [p.name, p.cat, p.description, p.zone, p.shops && p.shops.name, p.shops && p.shops.city, p.shops && p.shops.metier].join(" ").toLowerCase().includes(qq);
+  const list = (qq && cat === "Tout" ? all : online).filter(p => (cat === "Tout" || p.cat === cat) && match(p));
   const setCat = c => { UI.jcat = c; rerender(); };
   const searching = qq || cat !== "Tout";
   const shopsMap = {};
   online.forEach(p => { if (p.shops) { const s = shopsMap[p.shops.id] || (shopsMap[p.shops.id] = { shop: p.shops, items: [] }); if (s.items.length < 2) s.items.push(p); } });
   const shops = Object.values(shopsMap).slice(0, 10);
-  const catIcon = c => c === "Immobilier" ? html`<${Icon} n="building" s=${16} />` : c === "Services" ? html`<${Icon} n="tool" s=${16} />` : "";
+  const catIcon = c => c === "Immobilier" ? html`<${Icon} n="building" s=${16} />` : c === "Services" ? html`<${Icon} n="wrench" s=${16} />` : "";
   return html`<div class="j-scope" style="padding-bottom:120px">
-    <${JoyauTop} hasShop=${!!myShop.data} />
+    <${JoyauTop} hasShop=${(myShops.data || []).length > 0} />
     <div class="j-body" style="padding:12px 16px 0">
       <div class="chips">${CATS.map(c => html`<button key=${c} class=${"chip" + (c === cat ? " on" : "")} onClick=${() => setCat(c)}>${catIcon(c)}${c === "Services" ? "Prestations de services" : c}</button>`)}</div>
       ${!searching && html`
@@ -1356,11 +1364,14 @@ function JoyauTab() {
           <button style="background:#EAF1FF;color:#0B1B3F" onClick=${() => setCat("Mode")}><strong>Mode</strong><span class="s">Wax, sacs, baskets</span><img src=${IMG.robe} alt="" /></button>
         </div>
         <div style="margin-top:22px"><${Slider} slides=${ADS1} sponso /></div>`}
+      ${cat === "Services" ? html`<${ServicesPane} servs=${servs.filter(match)} loading=${prods.loading && !prods.data} />` : html`
       <div id="j-annonces" class="section-title" style="scroll-margin-top:130px"><h2>${searching ? (cat !== "Tout" ? (cat === "Services" ? "Prestations de services" : cat) : "Résultats") : "Dernières annonces"}</h2><span class="small" style="color:var(--j-muted)">${list.length} annonce${list.length > 1 ? "s" : ""}</span></div>
       ${searching && html`<button class="link" style="margin:-6px 0 12px" onClick=${() => { UI.jcat = "Tout"; UI.jq = ""; rerender(); }}>← Revenir à l'accueil Joyau</button>`}
       ${prods.loading && !prods.data && html`<${Loading} />`}
       <div class="pgrid">${list.map(p => html`<${ProductCard} key=${p.id} p=${p} />`)}</div>
       ${!prods.loading && !list.length && html`<${Empty} icon="store" title=${online.length ? "Aucune annonce trouvée" : "Les premières boutiques ouvrent bientôt"} text=${online.length ? "Essayez un autre mot ou une autre catégorie." : "Ouvrez votre boutique gratuitement et soyez parmi les premiers vendeurs."}>${!online.length && html`<button class="btn btn-j btn-sm" onClick=${openShop}>Ouvrir ma boutique</button>`}<//>`}
+      ${!searching && servs.length > 0 && html`<div class="section-title"><h2>Prestations de services</h2><button class="link" onClick=${() => setCat("Services")}>Voir tout</button></div>
+        <div class="pgrid">${servs.slice(0, isDesk() ? 5 : 4).map(p => html`<${ProductCard} key=${p.id} p=${p} />`)}</div>`}`}
       ${!searching && html`
         <div style="margin-top:26px"><${Slider} slides=${ADS2} sponso /></div>
         <div class="section-title"><h2>Acheter en 3 gestes</h2></div>
@@ -1376,9 +1387,9 @@ function JoyauTab() {
         </button>`)}</div>`}
         <div style="margin-top:26px;background:#1D4ED8;color:#fff;border-radius:24px;padding:24px 20px;position:relative;overflow:hidden" class="col j-cta">
           <span style="position:absolute;right:-60px;top:-90px;width:220px;height:220px;border-radius:999px;border:36px solid #2563EB"></span>
-          <h2 style="position:relative;font-size:25px;line-height:1.05">Vous vendez ?<br />Joyau vous amène les clients.</h2>
+          <h2 style="position:relative;font-size:25px;line-height:1.05">Vous vendez ou proposez un service ?<br />Joyau vous amène les clients.</h2>
           <p style="position:relative;color:#DCE7FF;font-size:14px;line-height:1.5">Boutique gratuite et sans commission, ouverte à tous. Les commandes arrivent sur votre WhatsApp.</p>
-          <button class="btn btn-jy" style="position:relative;align-self:flex-start" onClick=${openShop}>${myShop.data ? "Gérer ma boutique" : "Créer ma boutique"}</button>
+          <button class="btn btn-jy" style="position:relative;align-self:flex-start" onClick=${openShop}>${(myShops.data || []).length ? "Gérer mon espace" : "Commencer gratuitement"}</button>
         </div>`}
     </div>
     ${isDesk() && html`<${JoyauFooter} />`}
@@ -1387,6 +1398,7 @@ function JoyauTab() {
 
 function Product({ id }) {
   const pr = useData("product:" + id, () => q(sb.from("products").select(PROD_SEL).eq("id", id).maybeSingle()));
+  if (pr.data && pr.data.kind === "service") return html`<${ServiceView} p=${pr.data} />`;
   const all = useData("products", fetchProducts);
   const [o, setO] = useState(0); const [s, setS] = useState(0); const [n, setN] = useState(1);
   useEffect(() => { sb.rpc("product_view", { p_id: id }).then(() => {}, () => {}); }, [id]);
@@ -1422,13 +1434,13 @@ function Product({ id }) {
     </div></div>
   </div>`;
 }
-function WaSheet({ msg, num, seller }) {
+function WaSheet({ msg, num, seller, title }) {
   const url = "https://wa.me/" + (num || "") + "?text=" + encodeURIComponent(msg);
   return html`<${Sheet}><div class="col j-scope" style="gap:14px">
-    <h2 style="font-size:19px">Votre commande est prête</h2>
+    <h2 style="font-size:19px">${title || "Votre commande est prête"}</h2>
     <div class="wa-preview"><div class="h"><span class="av" style="width:36px;height:36px;background:#fff;color:#075E54;font-size:13px">${initials(seller)}</span><b>${seller}</b></div><div class="b"><div class="bubble">${msg}</div></div></div>
     <a class="btn btn-wa btn-block" style="height:54px" href=${url} target="_blank" rel="noopener" onClick=${() => setTimeout(closeSheet, 300)}><${Icon} n="wa" s=${22} />Ouvrir WhatsApp et envoyer</a>
-    <button class="btn btn-ghost btn-block" onClick=${closeSheet}>Modifier ma commande</button>
+    <button class="btn btn-ghost btn-block" onClick=${closeSheet}>${title ? "Modifier ma demande" : "Modifier ma commande"}</button>
   </div><//>`;
 }
 
@@ -1441,10 +1453,11 @@ function Seller({ id }) {
     <div style="background:#1D4ED8;color:#fff;padding:22px 16px;position:relative;overflow:hidden" class="row">
       <span style="position:absolute;right:-50px;top:-70px;width:180px;height:180px;border-radius:999px;border:30px solid #2563EB"></span>
       <span class="logo-sq" style="position:relative;width:64px;height:64px;font-size:22px;background:#FFC93C;color:#0B1B3F">${initials(s.name)}</span>
-      <span class="grow" style="position:relative"><h1 style="font-size:22px">${s.name || "…"}</h1><span class="small" style="color:#DCE7FF">${s.city || ""} · ${list.length} annonce${list.length > 1 ? "s" : ""}</span>${s.id && html`<br /><span class="small" style="display:inline-block;margin-top:6px;padding:3px 10px;border-radius:999px;background:${s.verified ? "#FFC93C" : "rgba(255,255,255,.16)"};color:${s.verified ? "#0B1B3F" : "#fff"};font-weight:700"><${SellerBadge} shop=${s} light /></span>`}</span>
+      <span class="grow" style="position:relative"><h1 style="font-size:22px">${s.name || "…"}</h1><span class="small" style="color:#DCE7FF">${s.kind === "services" ? (s.metier || "Prestataire") + (s.zone ? " · " + s.zone : "") + " · " + list.length + " service" + (list.length > 1 ? "s" : "") : (s.city || "") + " · " + list.length + " annonce" + (list.length > 1 ? "s" : "")}</span>${s.id && html`<br /><span class="small" style="display:inline-block;margin-top:6px;padding:3px 10px;border-radius:999px;background:${s.verified ? "#FFC93C" : "rgba(255,255,255,.16)"};color:${s.verified ? "#0B1B3F" : "#fff"};font-weight:700"><${SellerBadge} shop=${s} light /></span>`}</span>
     </div>
     <div class="ov-body">
       ${s.description && html`<p style="line-height:1.6;color:#33405C;margin-bottom:16px">${s.description}</p>`}
+      ${s.kind === "services" && (s.experience || s.zone) && html`<div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:16px">${s.experience && html`<span class="pill pill-j">${s.experience}</span>`}${s.zone && html`<span class="pill pill-j">Intervient à : ${s.zone}</span>`}</div>`}
       ${!JOYAU_MODE && s.owner && isMember() && s.owner !== uid() && html`<button class="btn btn-line btn-block" style="margin-bottom:16px" onClick=${() => push("profile", { id: s.owner })}>Voir le profil du vendeur</button>`}
       <div class="pgrid">${list.map(p => html`<${ProductCard} key=${p.id} p=${p} />`)}</div>
       ${!prods.loading && !list.length && html`<${Empty} icon="store" title="Aucune annonce en ligne" />`}
@@ -1459,71 +1472,214 @@ function Favs() {
   return html`<div class="overlay j-scope"><${OvHead} title="Mes favoris" /><div class="ov-body"><div class="pgrid">${list.map(p => html`<${ProductCard} key=${p.id} p=${p} />`)}</div>${!prods.loading && !list.length && html`<${Empty} icon="heart" title="Aucun favori pour l'instant" text="Touchez le cœur d'une annonce pour la retrouver ici." />`}</div></div>`;
 }
 
-/* ===== Espace vendeur ===== */
-function Shop() {
-  const shop = useData("my-shop", () => q(sb.from("shops").select("*").eq("owner", uid()).maybeSingle()));
+/* ===== Espace vendeur : boutique (produits) et/ou espace prestataire (services) ===== */
+const fetchMyShops = () => uid() ? q(sb.from("shops").select("*").eq("owner", uid()).order("created_at")).then(a => (a || []).map(x => Object.assign({ kind: "boutique" }, x))) : Promise.resolve([]);
+const KIND_TXT = {
+  boutique: { space: "Ma boutique", title: "Ma boutique Joyau", one: "boutique", the: "Votre boutique", item: "produit", items: "produits", add: "Ajouter un produit", view: "Voir ma boutique comme un acheteur", share: "Partager le lien de ma boutique", clicks: "commandes WhatsApp", empty: "Votre boutique est vide", validated: "validée", pending: "Boutique en attente de validation.", susp: "Boutique suspendue" },
+  services: { space: "Mes services", title: "Mon espace prestataire", one: "espace prestataire", the: "Votre espace prestataire", item: "service", items: "services", add: "Ajouter un service", view: "Voir ma page comme un client", share: "Partager le lien de ma page", clicks: "demandes de devis", empty: "Aucun service pour l'instant", validated: "validé", pending: "Espace prestataire en attente de validation.", susp: "Espace prestataire suspendu" }
+};
+function Shop({ kind }) {
+  const shops = useData("my-shops", fetchMyShops);
   const mine = useData("my-products", () => q(sb.from("products").select("*").eq("owner", uid()).order("created_at", { ascending: false })));
-  if (shop.loading && shop.data === null && !("my-shop" in CACHE)) return html`<div class="overlay j-scope"><${OvHead} title="Ma boutique Joyau" /><${Loading} /></div>`;
-  if (!shop.data) return html`<${ShopForm} />`;
-  const s = shop.data, list = mine.data || [];
+  if (shops.loading && !shops.data) return html`<div class="overlay j-scope"><${OvHead} title="Mon espace vendeur" /><${Loading} /></div>`;
+  const all = shops.data || [];
+  if (!all.length) return html`<${ShopChoice} />`;
+  const k = kind && all.some(x => x.kind === kind) ? kind : (UI.shopKind && all.some(x => x.kind === UI.shopKind) ? UI.shopKind : all[0].kind);
+  const s = all.find(x => x.kind === k), T = KIND_TXT[k], other = k === "services" ? "boutique" : "services";
+  const list = (mine.data || []).filter(p => p.shop_id === s.id);
   const views = list.reduce((a, p) => a + (p.views || 0), 0), clicks = list.reduce((a, p) => a + (p.clicks || 0), 0);
   const toggle = async p => { try { await q(sb.from("products").update({ status: p.status === "online" ? "hidden" : "online" }).eq("id", p.id)); refresh(); } catch (e) { fail(e); } };
+  const setK = x => { UI.shopKind = x; rerender(); };
   return html`<div class="overlay j-scope wide">
-    <${OvHead} title="Ma boutique Joyau" right=${html`<button class="icon-btn" style="background:var(--j-soft)" aria-label="Modifier la boutique" onClick=${() => push("shopEdit")}><${Icon} n="edit" s=${19} /></button>`} />
-    <div style="background:#FFC93C;padding:18px 16px" class="row"><span class="logo-sq" style="width:58px;height:58px;background:#1D4ED8;font-size:20px">${initials(s.name)}</span><span class="grow"><h2 style="font-size:21px">${s.name}</h2><span class="small" style="color:#4A3A10">${s.city} · WhatsApp ${s.whatsapp}</span></span></div>
+    <${OvHead} title=${T.title} right=${html`<button class="icon-btn" style="background:var(--j-soft)" aria-label="Modifier" onClick=${() => push("shopEdit", { kind: k })}><${Icon} n="edit" s=${19} /></button>`} />
+    ${all.length > 1 && html`<div style="padding:12px 16px 0"><div class="seg">${["boutique", "services"].map(x => html`<button key=${x} class=${x === k ? "on" : ""} onClick=${() => setK(x)}>${KIND_TXT[x].space}</button>`)}</div></div>`}
+    <div style=${"padding:18px 16px;margin-top:" + (all.length > 1 ? "12px" : "0") + ";background:" + (k === "services" ? "#1D4ED8;color:#fff" : "#FFC93C")} class="row"><span class="logo-sq" style=${"width:58px;height:58px;font-size:20px;background:" + (k === "services" ? "#FFC93C;color:#0B1B3F" : "#1D4ED8")}>${k === "services" ? html`<${Icon} n="wrench" s=${28} c="#0B1B3F" />` : initials(s.name)}</span><span class="grow"><h2 style="font-size:21px">${s.name}</h2><span class="small" style=${"color:" + (k === "services" ? "#DCE7FF" : "#4A3A10")}>${k === "services" ? (s.metier || "Prestataire") + (s.zone ? " · " + s.zone : "") : s.city} · WhatsApp ${s.whatsapp}</span></span></div>
     <div class="ov-body col" style="gap:16px">
-      ${s.status === "pending" && html`<div class="demo-note" style="background:var(--warn-soft);color:var(--warn);line-height:1.5"><b>Boutique en attente de validation.</b> L'administrateur vérifie votre boutique. Ajoutez déjà vos produits : ils seront visibles par les acheteurs dès la validation, et vous serez prévenu.</div>`}
-      ${s.status === "suspended" && html`<div class="demo-note" style="background:var(--danger-soft);color:var(--danger);line-height:1.5"><b>Boutique suspendue</b> par l'administrateur : vos annonces ne sont plus visibles sur Joyau. Contactez ${SUPPORT} pour en savoir plus.</div>`}
-      ${(s.status === "pending" || isSeller()) && html`<${PushCard} compact title="Soyez prévenu sur ce téléphone" text="Validation de votre boutique et nouvelles de Joyau : recevez une notification, même application fermée." />`}
-      <div class="row" style="gap:8px"><div class="stat"><b>${list.filter(p => p.status === "online").length}</b><span>en ligne</span></div><div class="stat"><b>${views}</b><span>vues</span></div><div class="stat"><b>${clicks}</b><span>commandes WhatsApp</span></div></div>
-      <button class="btn btn-j btn-block" onClick=${() => push("productForm", { shop: s })}><${Icon} n="plus" s=${19} w=${2.6} />Ajouter un produit ou un service</button>
-      <button class="btn btn-line btn-block" onClick=${() => push("seller", { id: s.id })}><${Icon} n="eye" s=${18} />Voir ma boutique comme un acheteur</button>
-      <button class="btn btn-line btn-block" onClick=${() => shareLink(s.name, "Découvrez ma boutique " + s.name + " sur Joyau", location.origin + "/joyau?s=" + s.id)}><${Icon} n="share" s=${18} />Partager le lien de ma boutique</button>
-      <div class="section-title" style="margin:6px 0 0"><h2 style="font-size:18px">Mes annonces</h2></div>
+      ${s.status === "pending" && html`<div class="demo-note" style="background:var(--warn-soft);color:var(--warn);line-height:1.5"><b>${T.pending}</b> L'administrateur vérifie votre ${T.one}. Ajoutez déjà vos ${T.items} : ils seront visibles dès la validation, et vous serez prévenu.</div>`}
+      ${s.status === "suspended" && html`<div class="demo-note" style="background:var(--danger-soft);color:var(--danger);line-height:1.5"><b>${T.susp}</b> par l'administrateur : vos annonces ne sont plus visibles sur Joyau. Contactez ${SUPPORT} pour en savoir plus.</div>`}
+      ${(s.status === "pending" || isSeller()) && html`<${PushCard} compact title="Soyez prévenu sur ce téléphone" text=${"Validation de votre " + T.one + " et nouvelles de Joyau : recevez une notification, même application fermée."} />`}
+      <div class="row" style="gap:8px"><div class="stat"><b>${list.filter(p => p.status === "online").length}</b><span>en ligne</span></div><div class="stat"><b>${views}</b><span>vues</span></div><div class="stat"><b>${clicks}</b><span>${T.clicks}</span></div></div>
+      <button class="btn btn-j btn-block" onClick=${() => push("productForm", { shop: s })}><${Icon} n="plus" s=${19} w=${2.6} />${T.add}</button>
+      <button class="btn btn-line btn-block" onClick=${() => push("seller", { id: s.id })}><${Icon} n="eye" s=${18} />${T.view}</button>
+      <button class="btn btn-line btn-block" onClick=${() => shareLink(s.name, (k === "services" ? "Mes services : " : "Découvrez ma boutique ") + s.name + " sur Joyau", location.origin + "/joyau?s=" + s.id)}><${Icon} n="share" s=${18} />${T.share}</button>
+      <div class="section-title" style="margin:6px 0 0"><h2 style="font-size:18px">${k === "services" ? "Mes services" : "Mes annonces"}</h2></div>
       ${list.map(p => html`<div key=${p.id} class="card row" style="border-color:var(--j-line);align-items:flex-start">
         <span style="width:68px;height:68px;border-radius:14px;background:var(--j-soft);flex:none;overflow:hidden"><img src=${p.photo_url} alt="" style="width:100%;height:100%;object-fit:cover" loading="lazy" /></span>
-        <span class="grow col" style="gap:4px;min-width:0"><b style="font-size:14.5px;line-height:1.3">${p.name}</b><span class="small" style="color:var(--j-muted)">${fmt(p.price)} · ${p.views} vues · ${p.clicks} commandes</span>
+        <span class="grow col" style="gap:4px;min-width:0"><b style="font-size:14.5px;line-height:1.3">${p.name}</b><span class="small" style="color:var(--j-muted)">${priceLabel(p)} · ${p.views} vues · ${p.clicks} ${k === "services" ? "demandes" : "commandes"}</span>
           <span class="row" style="gap:8px;margin-top:4px;flex-wrap:wrap"><span class=${"pill " + (p.status === "online" ? "pill-ok" : "pill-grey")}>${p.status === "online" ? "En ligne" : p.status === "hidden_admin" ? "Masqué par l'admin" : "Masqué"}</span>
             ${p.status !== "hidden_admin" && html`<button class="link" style="font-size:13px" onClick=${() => toggle(p)}>${p.status === "online" ? "Masquer" : "Remettre en ligne"}</button>`}
             <button class="link" style="font-size:13px" onClick=${() => push("productForm", { shop: s, edit: p })}>Modifier</button>
             <button class="link" style="font-size:13px;color:#B91C1C" onClick=${() => openSheet("confirm", { title: "Supprimer cette annonce ?", text: "« " + p.name + " » sera retirée de Joyau. Cette action est définitive.", ok: "Supprimer", fn: async () => { await q(sb.from("products").delete().eq("id", p.id)); toast("Annonce supprimée."); } })}>Supprimer</button></span></span>
       </div>`)}
-      ${!mine.loading && !list.length && html`<${Empty} icon="store" title="Votre boutique est vide" text=${s.status === "active" ? "Ajoutez votre premier produit ou service : il sera visible par tous les acheteurs de Joyau." : "Ajoutez votre premier produit ou service : il sera visible dès la validation de votre boutique."} />`}
+      ${!mine.loading && !list.length && html`<${Empty} icon=${k === "services" ? "wrench" : "store"} title=${T.empty} text=${"Ajoutez votre premier " + T.item + " : il sera visible " + (s.status === "active" ? "par tous les clients de Joyau." : "dès la validation de votre " + T.one + ".")} />`}
+      ${all.length === 1 && html`<button class="card row" style="text-align:left;border:1.5px dashed #B9C8EE;background:var(--j-soft)" onClick=${() => push("shopNew", { kind: other })}><span class="logo-sq" style="width:44px;height:44px;background:#fff"><${Icon} n=${other === "services" ? "wrench" : "store"} s=${22} c="#1D4ED8" /></span><span class="grow"><b>${other === "services" ? "Vous proposez aussi des services ?" : "Vous vendez aussi des produits ?"}</b><br /><span class="small" style="color:var(--j-muted)">${other === "services" ? "Ouvrez votre espace prestataire : vos clients vous demandent un devis sur WhatsApp." : "Ouvrez votre boutique : vos clients commandent sur WhatsApp."}</span></span><${Icon} n="plus" s=${20} c="#1D4ED8" /></button>`}
       ${isSeller() && !JOYAU_MODE && html`<div class="row" style="padding:14px;border-radius:18px;background:#FFF7DD;align-items:flex-start"><${Shield} s=${32} /><span class="grow small" style="line-height:1.5"><b>Vous êtes membre d'une église ?</b> Rejoignez Force Chrétienne : réseau professionnel, opportunités et badge <b>Membre vérifié</b> sur votre boutique.<br /><button class="link" style="margin-top:6px" onClick=${startUpgrade}>Rejoindre Force Chrétienne</button></span></div>`}
       ${(isSeller() || JOYAU_MODE) && html`<button class="link" style="align-self:center;margin-top:4px" onClick=${async () => { await signOut(); if (!JOYAU_MODE) { S.guest = true; UI.tab = "joyau"; rerender(); } }}>Se déconnecter</button>`}
     </div>
   </div>`;
 }
-function ShopForm({ edit }) {
-  const cur = edit ? CACHE["my-shop"] : null;
+/* Premier pas : produits ou services ? */
+function ShopChoice() {
+  const card = (kind, ic, title, text, pts, bg) => html`<button class="card col" style=${"text-align:left;gap:10px;padding:18px;border:2px solid var(--j-line);background:" + bg} onClick=${() => push("shopNew", { kind })}>
+    <span class="row"><span class="logo-sq" style="width:50px;height:50px;background:#1D4ED8"><${Icon} n=${ic} s=${26} c="#fff" /></span><b style="font-family:var(--f-head);font-size:19px;line-height:1.15" class="grow">${title}</b><${Icon} n="arrow" s=${20} /></span>
+    <span class="small" style="color:var(--j-muted);line-height:1.5">${text}</span>
+    <span class="row" style="gap:6px;flex-wrap:wrap">${pts.map(x => html`<span key=${x} class="pill pill-j">${x}</span>`)}</span>
+  </button>`;
+  return html`<div class="overlay j-scope"><${OvHead} title="Vendre sur Joyau" />
+    <div class="ov-body col" style="gap:14px">
+      <h2 style="font-size:23px">Que proposez-vous ?</h2>
+      <p class="muted" style="margin-top:-6px;line-height:1.5">Choisissez votre activité. Vous pourrez ouvrir l'autre espace plus tard.</p>
+      <div class="sv-choice">
+        ${card("boutique", "store", "Je vends des produits", "Ouvrez votre boutique : vêtements, téléphones, plats, maisons… Les clients commandent sur votre WhatsApp.", ["Prix fixe", "Couleurs et tailles", "Commande WhatsApp"], "#fff")}
+        ${card("services", "wrench", "Je propose des services", "Créez votre espace prestataire : plomberie, couture, coiffure, cours, traiteur… Les clients vous demandent un devis sur WhatsApp.", ["Sur devis ou à partir de", "Zone d'intervention", "Photos de réalisations"], "#fff")}
+      </div>
+      <p class="small center" style="color:var(--j-muted)">Gratuit et sans commission. Votre espace est validé une fois par l'administrateur, puis vos annonces sont publiées instantanément.</p>
+      ${(isSeller() || JOYAU_MODE) && html`<button class="link" style="align-self:center;margin-top:4px" onClick=${async () => { await signOut(); if (!JOYAU_MODE) { S.guest = true; UI.tab = "joyau"; rerender(); } }}>Se déconnecter</button>`}
+    </div></div>`;
+}
+function ShopForm({ edit, kind }) {
+  const k = kind || "boutique", T = KIND_TXT[k], sv = k === "services";
+  const cur = edit ? (CACHE["my-shops"] || []).find(x => x.kind === k) : null;
   const me = S.me || {};
-  const [f, setF] = useState(cur ? { name: cur.name, whatsapp: cur.whatsapp, city: cur.city || "", description: cur.description || "" } : { name: "", whatsapp: me.whatsapp || me.tel || "", city: me.ville || "", description: "" });
+  const [f, setF] = useState(cur ? { name: cur.name, whatsapp: cur.whatsapp, city: cur.city || "", description: cur.description || "", metier: cur.metier || "", zone: cur.zone || "", experience: cur.experience || "" }
+    : { name: sv ? [me.prenoms, me.nom].filter(Boolean).join(" ") : "", whatsapp: me.whatsapp || me.tel || "", city: me.ville || "", description: "", metier: "", zone: me.ville || "", experience: "" });
   const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
-  const set = k => e => setF(Object.assign({}, f, { [k]: e.target.value }));
+  const set = k2 => e => setF(Object.assign({}, f, { [k2]: e.target.value }));
   const submit = async () => {
-    if (!f.name.trim() || f.whatsapp.replace(/\D/g, "").length < 8) { setErr("Donnez un nom à votre boutique et un numéro WhatsApp valide."); return; }
+    if (!f.name.trim() || f.whatsapp.replace(/\D/g, "").length < 8) { setErr(sv ? "Indiquez votre nom de prestataire et un numéro WhatsApp valide." : "Donnez un nom à votre boutique et un numéro WhatsApp valide."); return; }
+    if (sv && !f.metier) { setErr("Choisissez votre métier."); return; }
     setBusy(true);
     try {
       const row = { name: f.name.trim(), whatsapp: f.whatsapp.trim(), city: f.city.trim() || "Abidjan", description: f.description.trim() };
-      if (cur) await q(sb.from("shops").update(row).eq("id", cur.id)); else await q(sb.from("shops").insert(Object.assign({ owner: uid() }, row)));
-      delete CACHE["my-shop"];
-      if (cur) back();
-      refresh(); toast(cur ? "Boutique mise à jour." : isAdmin() ? "Votre boutique est ouverte !" : "Boutique créée ! Elle sera visible après validation par l'administrateur.");
+      if (sv) Object.assign(row, { metier: f.metier, zone: f.zone.trim(), experience: f.experience.trim() });
+      if (cur) await q(sb.from("shops").update(row).eq("id", cur.id)); else await q(sb.from("shops").insert(Object.assign({ owner: uid(), kind: k }, row)));
+      delete CACHE["my-shops"]; UI.shopKind = k;
+      if (cur) back(); else { UI.stack = UI.stack.filter(o => o.type !== "shopNew" && o.type !== "shop"); push("shop", { kind: k }); }
+      refresh(); toast(cur ? "Modifications enregistrées." : isAdmin() ? (sv ? "Votre espace prestataire est ouvert !" : "Votre boutique est ouverte !") : (sv ? "Espace prestataire créé ! Il sera visible après validation par l'administrateur." : "Boutique créée ! Elle sera visible après validation par l'administrateur."));
     } catch (e) { fail(e); }
     setBusy(false);
   };
-  return html`<div class="overlay j-scope"><${OvHead} title=${cur ? "Modifier ma boutique" : "Ouvrir ma boutique"} />
+  return html`<div class="overlay j-scope"><${OvHead} title=${cur ? (sv ? "Modifier mon espace prestataire" : "Modifier ma boutique") : (sv ? "Mon espace prestataire" : "Ouvrir ma boutique")} />
     <div class="ov-body col" style="gap:14px">
-      ${!cur && html`<div style="background:#1D4ED8;color:#fff;border-radius:20px;padding:18px" class="col"><b style="font-family:var(--f-head);font-size:20px">Gratuit, sans commission</b><span class="small" style="color:#DCE7FF;line-height:1.5">L'administrateur valide votre boutique une seule fois, puis chaque produit que vous ajoutez est publié instantanément. Les commandes arrivent directement sur votre WhatsApp.</span></div>`}
-      <${Field} label="Nom de la boutique" req><input id="sh-name" class="input" value=${f.name} onInput=${set("name")} placeholder="Ex. Les Délices de Rose" /><//>
-      <${Field} label="Numéro WhatsApp" req hint="Les acheteurs vous écrivent sur ce numéro. Format : 07 00 00 00 00 ou avec l'indicatif."><input id="sh-wa" class="input" inputmode="tel" value=${f.whatsapp} onInput=${set("whatsapp")} placeholder="07 00 00 00 00" /><//>
-      <${Field} label="Ville ou quartier"><input id="sh-city" class="input" value=${f.city} onInput=${set("city")} placeholder="Cocody" /><//>
-      <${Field} label="Présentation"><textarea id="sh-desc" class="input" value=${f.description} onInput=${set("description")} placeholder="Ce que vous vendez, vos délais de livraison…"></textarea><//>
+      ${!cur && html`<div style="background:#1D4ED8;color:#fff;border-radius:20px;padding:18px" class="col"><b style="font-family:var(--f-head);font-size:20px">${sv ? "Trouvez de nouveaux clients" : "Gratuit, sans commission"}</b><span class="small" style="color:#DCE7FF;line-height:1.5">${sv ? "Présentez votre métier et vos réalisations. Les clients vous demandent un devis directement sur votre WhatsApp. Votre espace est validé une fois par l'administrateur." : "L'administrateur valide votre boutique une seule fois, puis chaque produit que vous ajoutez est publié instantanément. Les commandes arrivent directement sur votre WhatsApp."}</span></div>`}
+      <${Field} label=${sv ? "Votre nom ou celui de votre entreprise" : "Nom de la boutique"} req><input id="sh-name" class="input" value=${f.name} onInput=${set("name")} placeholder=${sv ? "Ex. Koffi Plomberie Services" : "Ex. Les Délices de Rose"} /><//>
+      ${sv && html`<${Field} label="Votre métier" req><select id="sh-metier" class="input" value=${f.metier} onChange=${set("metier")}><option value="">Choisir…</option>${SERVICE_CATS.map(c => html`<option key=${c} value=${c}>${c}</option>`)}</select><//>`}
+      <${Field} label="Numéro WhatsApp" req hint=${sv ? "Les demandes de devis arrivent sur ce numéro." : "Les acheteurs vous écrivent sur ce numéro. Format : 07 00 00 00 00 ou avec l'indicatif."}><input id="sh-wa" class="input" inputmode="tel" value=${f.whatsapp} onInput=${set("whatsapp")} placeholder="07 00 00 00 00" /><//>
+      ${sv ? html`<${Field} label="Zone d'intervention" hint="Les communes ou quartiers où vous vous déplacez."><input id="sh-zone" class="input" value=${f.zone} onInput=${set("zone")} placeholder="Ex. Cocody, Bingerville, Riviera" /><//>
+        <${Field} label="Expérience"><input id="sh-exp" class="input" value=${f.experience} onInput=${set("experience")} placeholder="Ex. 10 ans d'expérience" /><//>`
+        : html`<${Field} label="Ville ou quartier"><input id="sh-city" class="input" value=${f.city} onInput=${set("city")} placeholder="Cocody" /><//>`}
+      <${Field} label="Présentation"><textarea id="sh-desc" class="input" value=${f.description} onInput=${set("description")} placeholder=${sv ? "Votre savoir-faire, vos références, vos horaires…" : "Ce que vous vendez, vos délais de livraison…"}></textarea><//>
       ${err && html`<span class="err-msg">${err}</span>`}
-      <${Busy} on=${busy} cls="btn btn-j btn-block" onClick=${submit}>${cur ? "Enregistrer" : "Ouvrir ma boutique"}<//>
+      <${Busy} on=${busy} cls="btn btn-j btn-block" onClick=${submit}>${cur ? "Enregistrer" : sv ? "Créer mon espace prestataire" : "Ouvrir ma boutique"}<//>
     </div></div>`;
 }
+/* Formulaire d'un service */
+function ServiceForm({ shop, edit }) {
+  const e0 = edit || {};
+  const [f, setF] = useState({ name: e0.name || "", cat: e0.cat || shop.metier || SERVICE_CATS[0], mode: e0.price_mode || "des", price: e0.price ? String(e0.price) : "", zone: e0.zone || shop.zone || "", delai: e0.delai || "", description: e0.description || "" });
+  const [main, setMain] = useState(null); const [prev, setPrev] = useState(e0.photo_url || "");
+  const [extra, setExtra] = useState((e0.photos || []).map(u => ({ url: u })));
+  const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
+  const set = k => e => setF(Object.assign({}, f, { [k]: e.target.value }));
+  const submit = async () => {
+    const price = f.mode === "devis" ? 0 : parseInt(String(f.price).replace(/\D/g, ""), 10);
+    if (!f.name.trim() || (!main && !prev)) { setErr("Ajoutez une photo et le nom du service."); return; }
+    if (f.mode !== "devis" && !(price > 0)) { setErr("Indiquez un tarif, ou choisissez « Sur devis »."); return; }
+    setBusy(true);
+    try {
+      const photo_url = main ? publicUrl("products", await uploadFile("products", main, "service")) : e0.photo_url;
+      const photos = [];
+      for (const x of extra) photos.push(x.blob ? publicUrl("products", await uploadFile("products", x.blob, "realisation")) : x.url);
+      const row = { name: f.name.trim(), cat: f.cat, price, price_mode: f.mode, zone: f.zone.trim(), delai: f.delai.trim(), description: f.description.trim(), photo_url, photos };
+      if (edit) await q(sb.from("products").update(row).eq("id", edit.id));
+      else await q(sb.from("products").insert(Object.assign({ shop_id: shop.id, owner: uid() }, row)));
+      back(); refresh(); toast(edit ? "Service mis à jour." : shop.status && shop.status !== "active" ? "Service enregistré : il sera visible dès la validation de votre espace." : "Service en ligne sur Joyau.");
+    } catch (x) { fail(x); }
+    setBusy(false);
+  };
+  return html`<div class="overlay j-scope"><${OvHead} title=${edit ? "Modifier le service" : "Nouveau service"} />
+    <div class="ov-body col" style="gap:14px">
+      <${Field} label="Photo principale" req><${Upload} id="sv-photo" icon="photo" label="Ajouter une photo" sub="Vous au travail, ou votre meilleure réalisation" preview=${prev} max=${1200} onFile=${(b, u) => { setMain(b); setPrev(u); }} /><//>
+      <${Field} label="Photos de réalisations" hint="Jusqu'à 4 photos : chantiers, avant / après, modèles réalisés…">
+        <div class="sv-thumbs">${extra.map((x, i) => html`<span key=${i} class="sv-thumb"><img src=${x.blob ? x.prev : x.url} alt=${"Réalisation " + (i + 1)} /><button type="button" aria-label="Retirer cette photo" onClick=${() => setExtra(extra.filter((_, j) => j !== i))}><${Icon} n="close" s=${14} /></button></span>`)}
+        ${extra.length < 4 && html`<${Upload} key=${"up" + extra.length} id=${"sv-extra-" + extra.length} icon="plus" label="Ajouter une réalisation" sub=${extra.length + " / 4"} max=${1200} onFile=${(b, u) => setExtra(extra.concat([{ blob: b, prev: u }]))} />`}</div><//>
+      <${Field} label="Nom du service" req><input id="sv-name" class="input" value=${f.name} onInput=${set("name")} placeholder="Ex. Installation et réparation de plomberie" /><//>
+      <${Field} label="Métier"><select id="sv-cat" class="input" value=${f.cat} onChange=${set("cat")}>${SERVICE_CATS.map(c => html`<option key=${c} value=${c}>${c}</option>`)}</select><//>
+      <${Field} label="Tarif" req>
+        <div class="seg">${[["des", "À partir de"], ["fixe", "Prix fixe"], ["devis", "Sur devis"]].map(([k, l]) => html`<button type="button" key=${k} class=${f.mode === k ? "on" : ""} onClick=${() => setF(Object.assign({}, f, { mode: k }))}>${l}</button>`)}</div>
+        ${f.mode !== "devis" ? html`<input id="sv-price" class="input" style="margin-top:8px" inputmode="numeric" value=${f.price} onInput=${set("price")} placeholder="Montant en FCFA, ex. 15000" />` : html`<span class="small" style="color:var(--j-muted);margin-top:6px">Le client vous décrit son besoin et vous lui envoyez votre prix sur WhatsApp.</span>`}
+      <//>
+      <${Field} label="Zone d'intervention"><input id="sv-zone" class="input" value=${f.zone} onInput=${set("zone")} placeholder="Ex. Cocody, Riviera, Bingerville" /><//>
+      <${Field} label="Délai ou disponibilité"><input id="sv-delai" class="input" value=${f.delai} onInput=${set("delai")} placeholder="Ex. Intervention sous 24 h, 7 j / 7" /><//>
+      <${Field} label="Description"><textarea id="sv-desc" class="input" value=${f.description} onInput=${set("description")} placeholder="Ce que comprend votre prestation, le matériel fourni, les garanties…"></textarea><//>
+      ${err && html`<span class="err-msg">${err}</span>`}
+      <${Busy} on=${busy} cls="btn btn-j btn-block" onClick=${submit}>${edit ? "Enregistrer" : "Mettre en ligne"}<//>
+    </div></div>`;
+}
+/* Rubrique « Prestations de services » */
+function ServicesPane({ servs, loading }) {
+  const [m, setM] = useState("Tous");
+  const metiers = SERVICE_CATS.filter(c => servs.some(p => p.cat === c));
+  const list = servs.filter(p => m === "Tous" || p.cat === m);
+  return html`<div>
+    <div class="sv-hero"><span class="col" style="gap:8px;position:relative;z-index:1"><span class="tag" style="align-self:flex-start;background:#FFC93C;color:#0B1B3F;font-family:var(--f-head);font-size:11px;font-weight:800;letter-spacing:1.4px;padding:5px 10px;border-radius:999px">PRESTATIONS DE SERVICES</span><h2>Des professionnels près de chez vous.</h2><span style="color:#DCE7FF;font-size:14px;line-height:1.5">Choisissez un prestataire et demandez votre devis directement sur WhatsApp.</span></span><span class="sv-hero-ic"><${Icon} n="wrench" s=${54} c="#0B1B3F" /></span></div>
+    ${metiers.length > 0 && html`<div class="chips" style="margin-top:14px">${["Tous"].concat(metiers).map(c => html`<button key=${c} class=${"chip" + (c === m ? " on" : "")} onClick=${() => setM(c)}>${c}</button>`)}</div>`}
+    <div class="section-title"><h2>${m === "Tous" ? "Tous les prestataires" : m}</h2><span class="small" style="color:var(--j-muted)">${list.length} service${list.length > 1 ? "s" : ""}</span></div>
+    <button class="link" style="margin:-6px 0 12px" onClick=${() => { UI.jcat = "Tout"; UI.jq = ""; rerender(); }}>← Revenir à l'accueil Joyau</button>
+    ${loading && html`<${Loading} />`}
+    <div class="pgrid">${list.map(p => html`<${ProductCard} key=${p.id} p=${p} />`)}</div>
+    ${!loading && !list.length && html`<${Empty} icon="wrench" title="Les premiers prestataires arrivent" text="Vous êtes plombier, couturière, coiffeuse, traiteur… ? Proposez vos services gratuitement." />`}
+    <div class="row sv-cta" style="margin-top:22px;padding:16px;border-radius:20px;background:#FFF7DD;gap:12px"><span class="logo-sq" style="background:#1D4ED8"><${Icon} n="wrench" s=${22} c="#fff" /></span><span class="grow small" style="line-height:1.45"><b>Vous êtes prestataire ?</b> Présentez vos services et recevez des demandes de devis sur WhatsApp.</span><button class="btn btn-sm btn-j" onClick=${() => { if (S.session && S.me && (CACHE["my-shops"] || []).length) push("shopNew", { kind: "services" }); else openShop(); }}>Proposer mes services</button></div>
+  </div>`;
+}
+/* Fiche d'un service : demande de devis sur le WhatsApp du prestataire */
+function ServiceView({ p }) {
+  const all = useData("products", fetchProducts);
+  const [ph, setPh] = useState(0);
+  const [b, setB] = useState(""); const [lieu, setLieu] = useState(""); const [date, setDate] = useState(""); const [err, setErr] = useState("");
+  useEffect(() => { sb.rpc("product_view", { p_id: p.id }).then(() => {}, () => {}); }, [p.id]);
+  const shop = p.shops || {};
+  const pics = [p.photo_url].concat(p.photos || []).filter(Boolean);
+  const fav = getFavs().includes(p.id);
+  const others = (all.data || []).filter(x => x.shop_id === p.shop_id && x.id !== p.id).slice(0, 4);
+  const zone = p.zone || shop.zone;
+  const ask = () => {
+    if (b.trim().length < 5) { setErr("Décrivez votre besoin en quelques mots."); return; }
+    setErr("");
+    const lines = ["Bonjour " + shop.name + ", je vous contacte via Joyau pour une demande de devis :", "", "• Service : " + p.name];
+    lines.push("• Mon besoin : " + b.trim());
+    if (lieu.trim()) lines.push("• Lieu de l'intervention : " + lieu.trim());
+    if (date.trim()) lines.push("• Date souhaitée : " + date.trim());
+    lines.push("", "Merci de me faire parvenir votre devis.");
+    sb.rpc("product_click", { p_id: p.id }).then(() => {}, () => {});
+    openSheet("wa", { msg: lines.join("\n"), num: waNumber(shop.whatsapp), seller: shop.name, title: "Votre demande de devis est prête" });
+  };
+  return html`<div class="overlay j-scope wide">
+    <${OvHead} title=${shop.name || "Joyau"} right=${html`<button class="icon-btn" style="background:var(--j-soft)" aria-label="Partager ce service" onClick=${() => shareLink(p.name, p.name + " sur Joyau", location.origin + "/joyau?p=" + p.id)}><${Icon} n="share" s=${19} c="#0B1B3F" /></button><button class="icon-btn" style="background:var(--j-soft)" aria-label=${fav ? "Retirer des favoris" : "Ajouter aux favoris"} onClick=${() => toggleFav(p.id)}><${Icon} n="heart" s=${20} c=${fav ? "#D62839" : "#0B1B3F"} fill=${fav ? "#D62839" : "none"} /></button>`} />
+    <div class="prod-grid"><div class="prod-ph-wrap"><div class="prod-ph" style="aspect-ratio:4/3;max-height:420px;width:100%;background:var(--j-soft);overflow:hidden;position:relative"><img src=${pics[ph] || p.photo_url} alt=${p.name} style="width:100%;height:100%;object-fit:cover;display:block" /></div>
+      ${pics.length > 1 && html`<div class="sv-gal">${pics.map((u, i) => html`<button key=${i} class=${i === ph ? "on" : ""} aria-label=${"Photo " + (i + 1)} onClick=${() => setPh(i)}><img src=${u} alt="" /></button>`)}</div>`}</div>
+    <div class="ov-body col" style="gap:16px">
+      ${p.owner === uid() && shop.status && shop.status !== "active" && html`<div class="demo-note" style="background:var(--warn-soft);color:var(--warn)">Votre espace prestataire est en attente de validation : ce service sera visible dès qu'il sera validé.</div>`}
+      <div class="col" style="gap:6px"><span class="pill pill-j" style="align-self:flex-start"><${Icon} n="wrench" s=${13} />${p.cat}</span><h1 style="font-size:23px;line-height:1.15">${p.name}</h1><b style="font-family:var(--f-head);font-size:24px">${priceLabel(p)}</b></div>
+      <button class="card row" style="text-align:left;border-color:var(--j-line)" onClick=${() => push("seller", { id: p.shop_id })}><span class="logo-sq" style="background:#1D4ED8"><${Icon} n="wrench" s=${22} c="#fff" /></span><span class="grow"><b>${shop.name}</b><br /><span class="small" style="color:var(--j-muted)"><${SellerBadge} shop=${shop} />${shop.experience ? " · " + shop.experience : ""}</span></span><${Icon} n="arrow" s=${18} /></button>
+      <div class="sv-info">${zone && html`<div><${Icon} n="pin" s=${18} c="#1D4ED8" /><span><b>Zone d'intervention</b><br />${zone}</span></div>`}${p.delai && html`<div><${Icon} n="calendar" s=${18} c="#1D4ED8" /><span><b>Délai / disponibilité</b><br />${p.delai}</span></div>`}</div>
+      ${p.description && html`<p style="line-height:1.6;color:#33405C;white-space:pre-wrap">${p.description}</p>`}
+      <div class="card col" style="gap:12px;border-color:var(--j-line);background:var(--j-soft)">
+        <b style="font-family:var(--f-head);font-size:17px">Demander un devis</b>
+        <${Field} label="Votre besoin" req><textarea id="dv-besoin" class="input" style="min-height:90px" value=${b} onInput=${e => setB(e.target.value)} placeholder="Ex. Fuite sous l'évier de la cuisine, à réparer rapidement"></textarea><//>
+        <div class="row" style="gap:10px;align-items:flex-start"><span class="grow"><${Field} label="Lieu"><input id="dv-lieu" class="input" value=${lieu} onInput=${e => setLieu(e.target.value)} placeholder="Ex. Cocody Angré" /><//></span><span class="grow"><${Field} label="Date souhaitée"><input id="dv-date" class="input" value=${date} onInput=${e => setDate(e.target.value)} placeholder="Ex. samedi matin" /><//></span></div>
+        ${err && html`<span class="err-msg">${err}</span>`}
+        <button class="btn btn-j btn-block" style="height:56px;font-size:16px;padding:0 12px" onClick=${ask}><span style="display:inline-flex;flex:none"><${Icon} n="wa" s=${22} /></span>Demander un devis sur WhatsApp</button>
+        <span class="center small" style="color:var(--j-muted)">Votre demande arrive directement sur le WhatsApp de ${shop.name}.</span>
+      </div>
+      <button class="btn btn-line btn-block" style="border-color:var(--j-line);color:#1D4ED8" onClick=${() => shareLink(p.name, p.name + " sur Joyau", location.origin + "/joyau?p=" + p.id)}><${Icon} n="share" s=${18} />Partager ce service</button>
+      ${others.length > 0 && html`<div><div class="section-title" style="margin-top:8px"><h2 style="font-size:18px">Autres services de ce prestataire</h2></div><div class="pgrid">${others.map(x => html`<${ProductCard} key=${x.id} p=${x} />`)}</div></div>`}
+      ${p.owner !== uid() && html`<button class="link" style="align-self:center;color:#B91C1C;font-size:13.5px" onClick=${() => openSheet("report", { product_id: p.id, shop_id: p.shop_id, name: p.name })}><${Icon} n="flag" s=${15} c="#B91C1C" />Signaler ce service</button>`}
+    </div></div>
+  </div>`;
+}
 function ProductForm({ shop, edit }) {
+  if (shop && shop.kind === "services") return html`<${ServiceForm} shop=${shop} edit=${edit} />`;
   const e0 = edit || {};
   const [f, setF] = useState({ name: e0.name || "", cat: e0.cat || "Gastronomie", price: e0.price ? String(e0.price) : "", description: e0.description || "", opt_label: e0.opt_label || "Couleur", opts: (e0.opts || []).join(", "), size_label: e0.size_label || "Taille", sizes: (e0.sizes || []).join(", ") });
   const [photo, setPhoto] = useState(null); const [prev, setPrev] = useState(e0.photo_url || "");
@@ -1548,7 +1704,7 @@ function ProductForm({ shop, edit }) {
     <div class="ov-body col" style="gap:14px">
       <${Field} label="Photo" req><${Upload} id="pf-photo" icon="photo" label="Ajouter une photo" sub="Lumière naturelle, fond simple" preview=${prev} max=${1200} onFile=${(b, u) => { setPhoto(b); setPrev(u); }} /><//>
       <${Field} label="Nom du produit ou du service" req><input id="pp-name" class="input" value=${f.name} onInput=${set("name")} placeholder="Ex. Poulet braisé + attiéké" /><//>
-      <${Field} label="Catégorie"><select id="pp-cat" class="input" value=${f.cat} onChange=${set("cat")}>${CATS.slice(1).map(c => html`<option key=${c} value=${c}>${c === "Services" ? "Prestations de services" : c}</option>`)}</select><//>
+      <${Field} label="Catégorie"><select id="pp-cat" class="input" value=${f.cat} onChange=${set("cat")}>${CATS.slice(1).filter(c => c !== "Services").map(c => html`<option key=${c} value=${c}>${c === "Services" ? "Prestations de services" : c}</option>`)}</select><//>
       <${Field} label="Prix (FCFA)" req hint="Pour un service ou un bien, indiquez un prix de départ."><input id="pp-price" class="input" inputmode="numeric" value=${f.price} onInput=${set("price")} placeholder="5000" /><//>
       <${Field} label="Description"><textarea id="pp-desc" class="input" value=${f.description} onInput=${set("description")} placeholder="Composition, état, délai de livraison…"></textarea><//>
       <div class="card col" style="gap:12px;border-color:var(--j-line)">
@@ -1622,7 +1778,7 @@ function DeskRail({ hide }) {
   const conns = useData("conns", fetchConns);
   const mem = useData("members", fetchMembers);
   const jobs = useData("dk-jobs", () => q(sb.from("jobs").select("*").eq("status", "online").order("created_at", { ascending: false }).limit(3)));
-  const prods = useData("joyau-strip", () => q(sb.from("products").select("id,name,price,photo_url").eq("status", "online").order("created_at", { ascending: false }).limit(8)));
+  const prods = useData("joyau-strip", () => q(sb.from("products").select("id,name,price,photo_url,kind,price_mode").eq("status", "online").order("created_at", { ascending: false }).limit(8)));
   const sugg = (mem.data || []).filter(m => m.id !== uid() && connState(conns.data, m.id).st === "none").slice(0, 4);
   return html`<div class="col" style="gap:14px">
     ${hide !== "people" && sugg.length > 0 && html`<div class="dk-card"><div class="dk-h"><h3>Membres à découvrir</h3><button class="link" onClick=${() => { UI.net = "all"; go("network"); }}>Voir tout</button></div>
@@ -1633,7 +1789,7 @@ function DeskRail({ hide }) {
     ${hide !== "jobs" && (jobs.data || []).length > 0 && html`<div class="dk-card"><div class="dk-h"><h3>Offres d'emploi</h3><button class="link" onClick=${() => { UI.opp = "jobs"; go("opps"); }}>Toutes</button></div>
       ${jobs.data.map(j => html`<button key=${j.id} class="dk-job" onClick=${() => openSheet("job", { j })}><span class="logo-sq" style="width:40px;height:40px;background:var(--ink);font-size:14px">${initials(j.company)}</span><span class="grow" style="min-width:0"><b class="small">${j.title}</b><br /><span class="tiny muted">${j.company} · ${j.place}</span><br /><span class="pill pill-gold" style="margin-top:4px;height:20px;font-size:11px">${j.contract}</span></span></button>`)}</div>`}
     ${(prods.data || []).length > 0 && html`<div class="dk-card j-scope"><div class="dk-h"><${JoyauLogo} slogan=${false} /><button class="link" onClick=${() => go("joyau")}>La boutique</button></div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${prods.data.slice(0, 4).map(p => html`<button key=${p.id} class="pcard" style="padding:5px;gap:4px" onClick=${() => push("product", { id: p.id })}><span class="ph" style="height:96px"><img class="photo" src=${p.photo_url} alt=${p.name} loading="lazy" /></span><span class="nm" style="font-size:12.5px;min-height:0;-webkit-line-clamp:1">${p.name}</span><span class="pr" style="font-size:14px">${fmt(p.price)}</span></button>`)}</div></div>`}
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${prods.data.slice(0, 4).map(p => html`<button key=${p.id} class="pcard" style="padding:5px;gap:4px" onClick=${() => push("product", { id: p.id })}><span class="ph" style="height:96px"><img class="photo" src=${p.photo_url} alt=${p.name} loading="lazy" /></span><span class="nm" style="font-size:12.5px;min-height:0;-webkit-line-clamp:1">${p.name}</span><span class="pr" style="font-size:14px">${priceLabel(p)}</span></button>`)}</div></div>`}
   </div>`;
 }
 
@@ -1866,7 +2022,7 @@ function AdminShops() {
   const done = async r => { try { await q(sb.from("reports").update({ status: "done" }).eq("id", r.id)); toast("Signalement traité."); refresh(); } catch (e) { fail(e); } };
   const all = sh.data || [], pend = all.filter(x => x.status === "pending"), others = all.filter(x => x.status !== "pending"), reps = rp.data || [];
   const who = x => { const p = x.profiles || {}; return html`<span class="tiny muted" style="line-height:1.5">${p.nom ? fullName(p) + " · " : ""}${p.account_type === "seller" ? "Vendeur Joyau" : "Membre Force Chrétienne"}${x.verified ? " (vérifié)" : ""}<br />WhatsApp ${x.whatsapp}${p.mail ? " · " + p.mail : ""}</span>`; };
-  const head = x => html`<span class="row"><span class="logo-sq" style="width:44px;height:44px;background:#1D4ED8">${initials(x.name)}</span><span class="grow" style="min-width:0"><b>${x.name}</b><br /><span class="small muted">${x.city || ""} · ${ago(x.created_at)}</span></span></span>`;
+  const head = x => html`<span class="row"><span class="logo-sq" style="width:44px;height:44px;background:#1D4ED8">${initials(x.name)}</span><span class="grow" style="min-width:0"><b>${x.name}</b> <span class="pill pill-j">${x.kind === "services" ? "Prestataire" + (x.metier ? " · " + x.metier : "") : "Boutique"}</span><br /><span class="small muted">${x.kind === "services" ? (x.zone || x.city || "") : (x.city || "")} · ${ago(x.created_at)}</span></span></span>`;
   return html`<div class="col" style="gap:10px">
     <div class="section-title" style="margin:4px 0 0"><h2 style="font-size:17px">À valider (${pend.length})</h2></div>
     <p class="small muted" style="margin-top:-4px">Une boutique validée publie ensuite ses produits instantanément.</p>
@@ -1880,7 +2036,7 @@ function AdminShops() {
       <span class="row" style="gap:8px">${(r.product_id || r.shop_id) && html`<button class="btn btn-line btn-sm grow" onClick=${() => r.product_id ? push("product", { id: r.product_id }) : push("seller", { id: r.shop_id })}>Voir</button>`}<button class="btn btn-ghost btn-sm grow" onClick=${() => done(r)}>Marquer traité</button></span></div>`)}
     ${!rp.loading && !reps.length && html`<span class="small muted">Aucun signalement ouvert.</span>`}
     <div class="section-title" style="margin:14px 0 0"><h2 style="font-size:17px">Toutes les boutiques (${others.length})</h2></div>
-    ${others.map(x => html`<div key=${x.id} class="list-row"><span class="grow col" style="min-width:0;gap:2px"><b class="small">${x.name} <span class=${"pill " + (x.status === "active" ? "pill-ok" : "pill-grey")}>${x.status === "active" ? "En ligne" : "Suspendue"}</span></b>${who(x)}</span>
+    ${others.map(x => html`<div key=${x.id} class="list-row"><span class="grow col" style="min-width:0;gap:2px"><b class="small">${x.name} <span class="pill pill-j">${x.kind === "services" ? "Prestataire" : "Boutique"}</span> <span class=${"pill " + (x.status === "active" ? "pill-ok" : "pill-grey")}>${x.status === "active" ? "En ligne" : "Suspendue"}</span></b>${who(x)}</span>
       ${x.status === "active" ? html`<button class="btn btn-line btn-sm" onClick=${() => openSheet("confirm", { title: "Suspendre « " + x.name + " » ?", text: "La boutique et tous ses produits disparaissent de Joyau jusqu'à sa réactivation. Le vendeur est prévenu.", ok: "Suspendre", fn: () => setStatus(x, "suspended") })}>Suspendre</button>` : html`<button class="btn btn-ghost btn-sm" onClick=${() => setStatus(x, "active")}>Réactiver</button>`}</div>`)}
   </div>`;
 }
@@ -1927,8 +2083,9 @@ function OverlayView({ o }) {
     case "product": return html`<${Product} id=${o.id} />`;
     case "seller": return html`<${Seller} id=${o.id} />`;
     case "favs": return html`<${Favs} />`;
-    case "shop": return html`<${Shop} />`;
-    case "shopEdit": return html`<${ShopForm} edit />`;
+    case "shop": return html`<${Shop} kind=${o.kind} />`;
+    case "shopEdit": return html`<${ShopForm} edit kind=${o.kind} />`;
+    case "shopNew": return html`<${ShopForm} kind=${o.kind} />`;
     case "productForm": return html`<${ProductForm} shop=${o.shop} edit=${o.edit} />`;
     case "sellerAuth": return html`<${SellerAuth} mode=${o.mode} />`;
     case "editProfile": return html`<${EditProfile} />`;
@@ -1943,7 +2100,7 @@ function SheetView({ s }) {
   switch (s.type) {
     case "join": return html`<${JoinPrompt} what=${s.what} />`;
     case "job": return html`<${JobSheet} j=${s.j} />`;
-    case "wa": return html`<${WaSheet} msg=${s.msg} num=${s.num} seller=${s.seller} />`;
+    case "wa": return html`<${WaSheet} msg=${s.msg} num=${s.num} seller=${s.seller} title=${s.title} />`;
     case "newMsg": return html`<${NewMsgSheet} />`;
     case "confirm": return html`<${ConfirmSheet} ...${s} />`;
     case "installJoyau": return html`<${InstallJoyauSheet} />`;
