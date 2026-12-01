@@ -14,6 +14,8 @@ const PROFILE_COLS = "id,nom,prenoms,profession,entreprise,photo_url,eglise,asse
 
 /* Mode « Joyau seul » : ouvert par le lien /joyau (application Joyau installée à part) */
 const JOYAU_MODE = window.FC_MODE === "joyau";
+/* Dans l'application Joyau seule, aucune mention de Force Chrétienne */
+const SUPPORT = JOYAU_MODE ? "le service client Joyau" : "Force Chrétienne";
 function goFC(start) { location.href = "/" + (start ? "?start=" + start : ""); }
 async function shareLink(title, text, url) {
   try { if (navigator.share) { await navigator.share({ title, text, url }); return; } } catch (e) { if (e && e.name === "AbortError") return; }
@@ -253,7 +255,7 @@ function Avatar({ p, size = 44 }) {
   return html`<span class="av" style=${`width:${size}px;height:${size}px;background:${bg};color:${fg};font-size:${Math.round(size / 2.7)}px`}>${p && p.photo_url ? html`<img src=${p.photo_url} alt="" loading="lazy" />` : initials(fullName(p))}</span>`;
 }
 function Verified({ s = 15 }) {
-  return html`<span class="verified" title="Membre vérifié"><svg width=${s} height=${s} viewBox="0 0 24 24" aria-label="Membre vérifié" role="img"><path d="M12 2l2.4 1.8 3-.2.9 2.9 2.5 1.7-1 2.8 1 2.8-2.5 1.7-.9 2.9-3-.2L12 22l-2.4-1.8-3 .2-.9-2.9L3.2 15.8l1-2.8-1-2.8 2.5-1.7.9-2.9 3 .2z" fill="url(#fcGold)"></path><path d="M8.5 12l2.5 2.5 4.5-5" fill="none" stroke="#23262D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg></span>`;
+  return html`<span class="verified" title=${JOYAU_MODE ? "Vendeur vérifié" : "Membre vérifié"}><svg width=${s} height=${s} viewBox="0 0 24 24" aria-label=${JOYAU_MODE ? "Vendeur vérifié" : "Membre vérifié"} role="img"><path d="M12 2l2.4 1.8 3-.2.9 2.9 2.5 1.7-1 2.8 1 2.8-2.5 1.7-.9 2.9-3-.2L12 22l-2.4-1.8-3 .2-.9-2.9L3.2 15.8l1-2.8-1-2.8 2.5-1.7.9-2.9 3 .2z" fill="url(#fcGold)"></path><path d="M8.5 12l2.5 2.5 4.5-5" fill="none" stroke="#23262D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg></span>`;
 }
 function OvHead({ title, right, onBack }) {
   return html`<div class="ov-head"><button class="icon-btn" onClick=${onBack || back} aria-label="Retour"><${Icon} n="back" /></button><h1>${title}</h1>${right || ""}</div>`;
@@ -434,11 +436,11 @@ function NewPassword() {
     setBusy(false);
   };
   return html`<div class="welcome"><form class="col" style="padding:40px 20px;gap:16px" onSubmit=${submit}>
-    <${Shield} s=${52} /><h1 style="font-size:26px">Nouveau mot de passe</h1>
+    ${JOYAU_MODE ? html`<${JoyauLogo} />` : html`<${Shield} s=${52} />`}<h1 style="font-size:26px">Nouveau mot de passe</h1>
     <${Field} label="Nouveau mot de passe" hint="8 caractères minimum"><input id="np-1" class="input" type="password" autocomplete="new-password" value=${pw} onInput=${e => setPw(e.target.value)} /><//>
     <${Field} label="Confirmer"><input id="np-2" class="input" type="password" autocomplete="new-password" value=${pw2} onInput=${e => setPw2(e.target.value)} /><//>
     ${err && html`<span class="err-msg">${err}</span>`}
-    <${Busy} on=${busy} type="submit">Enregistrer<//>
+    <${Busy} on=${busy} type="submit" cls=${JOYAU_MODE ? "btn btn-j btn-block" : "btn btn-gold btn-block"}>Enregistrer<//>
   </form></div>`;
 }
 
@@ -1126,6 +1128,11 @@ const ADS2 = [
   { tag: "BEAUTÉ", title: "Prenez soin de vous.", text: "Parfums, soins et cosmétiques", img: "parfum", bg: "#D62839", fg: "#fff", sub: "#FFE4E7", d1: "#E8475A", d2: "#FFC93C", tagBg: "#fff", tagFg: "#D62839", goBg: "#0B1B3F", goFg: "#fff", go: "Je découvre", act: { cat: "Beauté" } },
   { tag: "VOTRE PUB ICI", title: "Votre boutique mérite cette place.", text: "Gratuit et sans commission, ouvert à tous", img: "blender", bg: "#FFC93C", fg: "#0B1B3F", sub: "#4A3A10", d1: "#FFD96B", d2: "#1D4ED8", tagBg: "#0B1B3F", tagFg: "#fff", goBg: "#1D4ED8", goFg: "#fff", go: "Ouvrir ma boutique", act: { shop: true } }
 ];
+if (JOYAU_MODE) {
+  HERO[0].title = "Achetez en confiance, en un message.";
+  HERO[1].text = "Les créateurs d'ici";
+  ADS2.forEach(x => { if (x.tag === "HIGH-TECH") x.text = "Téléphones et accessoires de nos vendeurs"; });
+}
 const PROD_SEL = "*, shops(id,name,city,whatsapp,owner,verified,status)";
 const fetchProducts = () => q(sb.from("products").select(PROD_SEL).eq("status", "online").order("created_at", { ascending: false }).limit(300));
 
@@ -1137,11 +1144,11 @@ function runAct(a) {
 function openShop() {
   if (!S.session) { push("sellerAuth", { mode: "signup" }); return; }
   if (!S.me) { push("sellerAuth", { mode: "profile" }); return; }
-  if (!canSell()) { if (isSeller()) toast("Votre compte vendeur est suspendu. Contactez Force Chrétienne."); else openSheet("join", { what: "La vente sur Joyau" }); return; }
+  if (!canSell()) { if (isSeller() || JOYAU_MODE) toast("Votre compte ne permet pas de vendre pour le moment. Contactez " + SUPPORT + "."); else openSheet("join", { what: "La vente sur Joyau" }); return; }
   push("shop");
 }
 function SellerBadge({ shop, light }) {
-  if (shop.verified) return html`<span class="row" style="gap:4px;display:inline-flex;align-items:center"><${Verified} s=${14} /><span>Membre vérifié Force Chrétienne</span></span>`;
+  if (shop.verified) return html`<span class="row" style="gap:4px;display:inline-flex;align-items:center"><${Verified} s=${14} /><span>${JOYAU_MODE ? "Vendeur vérifié" : "Membre vérifié Force Chrétienne"}</span></span>`;
   return html`<span style=${light ? "" : "color:var(--j-muted)"}>Vendeur Joyau</span>`;
 }
 
@@ -1150,9 +1157,9 @@ function SellerAuth({ mode }) {
   const draft = (() => { try { return JSON.parse(localStorage.getItem("fc-seller-draft") || "{}"); } catch (e) { return {}; } })();
   const [m, setM] = useState(mode || "signup");
   const [f, setF] = useState({ prenoms: draft.prenoms || "", nom: draft.nom || "", whatsapp: draft.whatsapp || "", ville: draft.ville || "", email: "", pw: "" });
-  const [err, setErr] = useState(""); const [busy, setBusy] = useState(false); const [check, setCheck] = useState(false);
+  const [err, setErr] = useState(""); const [busy, setBusy] = useState(false); const [check, setCheck] = useState(false); const [sent, setSent] = useState(false);
   const set = k => e => setF(Object.assign({}, f, { [k]: e.target.value }));
-  const finish = () => { UI.stack = UI.stack.filter(o => o.type !== "sellerAuth"); if (!JOYAU_MODE && !isMember()) { S.guest = true; UI.tab = "joyau"; } if (canSell()) push("shop"); else { if (isSeller()) toast("Votre compte vendeur est suspendu. Contactez Force Chrétienne."); refresh(); } };
+  const finish = () => { UI.stack = UI.stack.filter(o => o.type !== "sellerAuth"); if (!JOYAU_MODE && !isMember()) { S.guest = true; UI.tab = "joyau"; } if (canSell()) push("shop"); else { if (isSeller() || JOYAU_MODE) toast("Votre compte ne permet pas de vendre pour le moment. Contactez " + SUPPORT + "."); refresh(); } };
   const saveProfile = async userId => {
     await q(sb.from("profiles").insert({ id: userId, account_type: "seller", nom: f.nom.trim().toUpperCase(), prenoms: f.prenoms.trim(), whatsapp: f.whatsapp.trim(), tel: f.whatsapp.trim(), ville: f.ville.trim() }));
     try { localStorage.removeItem("fc-seller-draft"); } catch (e) {}
@@ -1165,7 +1172,7 @@ function SellerAuth({ mode }) {
   };
   const submit = async e => {
     e.preventDefault(); setErr("");
-    if (m !== "login") { const x = idOk(); if (x) { setErr(x); return; } }
+    if (m !== "login" && m !== "forgot") { const x = idOk(); if (x) { setErr(x); return; } }
     if (m !== "profile") {
       if (!/^\S+@\S+\.\S+$/.test(f.email.trim())) { setErr("Saisissez une adresse e-mail valide."); return; }
       if (m === "signup" && f.pw.length < 8) { setErr("Le mot de passe doit contenir au moins 8 caractères."); return; }
@@ -1173,7 +1180,8 @@ function SellerAuth({ mode }) {
     }
     setBusy(true);
     try {
-      if (m === "signup") {
+      if (m === "forgot") { await q(sb.auth.resetPasswordForEmail(f.email.trim(), { redirectTo: location.origin + (JOYAU_MODE ? "/joyau" : "/") })); setSent(true); }
+      else if (m === "signup") {
         try { localStorage.setItem("fc-seller-draft", JSON.stringify({ prenoms: f.prenoms, nom: f.nom, whatsapp: f.whatsapp, ville: f.ville })); } catch (x) {}
         const d = await q(sb.auth.signUp({ email: f.email.trim(), password: f.pw, options: { emailRedirectTo: location.origin + (JOYAU_MODE ? "/joyau" : "/") } }));
         if (d.user && d.user.identities && d.user.identities.length === 0) setErr("Un compte existe déjà avec cet e-mail. Connectez-vous.");
@@ -1195,20 +1203,24 @@ function SellerAuth({ mode }) {
   return html`<div class="overlay j-scope"><${OvHead} title=${m === "login" ? "Espace vendeur" : "Vendre sur Joyau"} />
     <form class="ov-body col" style="gap:14px" onSubmit=${submit}>
       ${m === "signup" && html`<div style="background:#1D4ED8;color:#fff;border-radius:20px;padding:18px" class="col"><b style="font-family:var(--f-head);font-size:20px">Ouvrez votre boutique, c'est gratuit</b><span class="small" style="color:#DCE7FF;line-height:1.5">Créez votre compte vendeur, présentez votre boutique : l'administrateur la valide, puis vos produits sont publiés instantanément. Les commandes arrivent sur votre WhatsApp.</span></div>`}
-      ${m === "login" && html`<h2 style="font-size:22px">Heureux de vous revoir</h2><p class="small muted" style="margin-top:-8px">Vendeur Joyau ou membre de Force Chrétienne : connectez-vous avec votre compte.</p>`}
+      ${m === "login" && html`<h2 style="font-size:22px">Heureux de vous revoir</h2><p class="small muted" style="margin-top:-8px">${JOYAU_MODE ? "Connectez-vous à votre compte vendeur Joyau." : "Vendeur Joyau ou membre de Force Chrétienne : connectez-vous avec votre compte."}</p>`}
       ${m === "profile" && html`<h2 style="font-size:22px">Vos informations de vendeur</h2>`}
-      ${m !== "login" && html`
+      ${m === "forgot" && html`<h2 style="font-size:22px">Mot de passe oublié</h2><p class="small muted" style="margin-top:-8px;line-height:1.5">Entrez votre e-mail : vous recevrez un lien pour choisir un nouveau mot de passe.</p>`}
+      ${m !== "login" && m !== "forgot" && html`
         <div class="row" style="gap:10px;align-items:flex-start"><span class="grow"><${Field} label="Prénoms" req><input id="sa-prenoms" class="input" value=${f.prenoms} onInput=${set("prenoms")} autocomplete="given-name" /><//></span><span class="grow"><${Field} label="Nom" req><input id="sa-nom" class="input" value=${f.nom} onInput=${set("nom")} autocomplete="family-name" /><//></span></div>
         <${Field} label="Numéro WhatsApp" req hint="Les commandes des acheteurs arrivent sur ce numéro."><input id="sa-wa" class="input" type="tel" inputmode="tel" value=${f.whatsapp} onInput=${set("whatsapp")} placeholder="07 00 00 00 00" /><//>
         <${Field} label="Ville ou quartier"><input id="sa-ville" class="input" value=${f.ville} onInput=${set("ville")} placeholder="Abidjan, Cocody" /><//>`}
       ${m !== "profile" && html`
         <${Field} label="E-mail" req><input id="sa-email" class="input" type="email" autocomplete="email" value=${f.email} onInput=${set("email")} placeholder="nom@exemple.com" /><//>
-        <${Field} label="Mot de passe" req hint=${m === "signup" ? "8 caractères minimum" : ""}><input id="sa-pw" class="input" type="password" autocomplete=${m === "signup" ? "new-password" : "current-password"} value=${f.pw} onInput=${set("pw")} /><//>`}
+        ${m !== "forgot" && html`<${Field} label="Mot de passe" req hint=${m === "signup" ? "8 caractères minimum" : ""}><input id="sa-pw" class="input" type="password" autocomplete=${m === "signup" ? "new-password" : "current-password"} value=${f.pw} onInput=${set("pw")} /><//>`}`}
       ${err && html`<span class="err-msg">${err}</span>`}
-      <${Busy} on=${busy} type="submit" cls="btn btn-j btn-block" style="height:54px">${m === "signup" ? "Créer mon compte vendeur" : m === "login" ? "Se connecter" : "Continuer"}<//>
+      ${sent ? html`<div class="demo-note" style="background:var(--ok-soft);color:var(--ok);line-height:1.5"><b>E-mail envoyé.</b> Ouvrez le lien reçu (pensez aux courriers indésirables) pour choisir votre nouveau mot de passe.</div>`
+        : html`<${Busy} on=${busy} type="submit" cls="btn btn-j btn-block" style="height:54px">${m === "signup" ? "Créer mon compte vendeur" : m === "login" ? "Se connecter" : m === "forgot" ? "Recevoir le lien" : "Continuer"}<//>`}
+      ${m === "forgot" && html`<button type="button" class="link" style="align-self:center" onClick=${() => { setM("login"); setSent(false); setErr(""); }}>← Retour à la connexion</button>`}
       ${m === "signup" && html`<p class="small muted center">Déjà un compte ? <button type="button" class="link" onClick=${() => { setM("login"); setErr(""); }}>Se connecter</button></p>`}
       ${m === "login" && html`<p class="small muted center">Pas encore de compte ? <button type="button" class="link" onClick=${() => { setM("signup"); setErr(""); }}>Créer mon compte vendeur</button></p>`}
-      ${m !== "profile" && html`<p class="tiny muted center" style="line-height:1.5">Membre d'une église ? Vous pouvez aussi <button type="button" class="link" style="font-size:inherit" onClick=${() => { if (JOYAU_MODE) { goFC("signup"); return; } UI.stack = []; S.guest = false; UI.start = "signup"; rerender(); }}>rejoindre Force Chrétienne</button> pour obtenir le badge Membre vérifié.</p>`}
+      ${m === "login" && html`<button type="button" class="link" style="align-self:center" onClick=${() => { setM("forgot"); setErr(""); }}>Mot de passe oublié ?</button>`}
+      ${!JOYAU_MODE && m !== "profile" && m !== "forgot" && html`<p class="tiny muted center" style="line-height:1.5">Membre d'une église ? Vous pouvez aussi <button type="button" class="link" style="font-size:inherit" onClick=${() => { if (JOYAU_MODE) { goFC("signup"); return; } UI.stack = []; S.guest = false; UI.start = "signup"; rerender(); }}>rejoindre Force Chrétienne</button> pour obtenir le badge Membre vérifié.</p>`}
     </form></div>`;
 }
 
@@ -1335,7 +1347,7 @@ function JoyauTab() {
       <div class="chips">${CATS.map(c => html`<button key=${c} class=${"chip" + (c === cat ? " on" : "")} onClick=${() => setCat(c)}>${catIcon(c)}${c === "Services" ? "Prestations de services" : c}</button>`)}</div>
       ${!searching && html`
         <${Slider} slides=${HERO} />
-        ${!S.session && html`<div class="row" style="margin-top:12px;padding:12px 14px;border-radius:16px;background:#FFF7DD"><${Shield} s=${30} /><span class="grow small" style="line-height:1.45"><b>Vous êtes membre d'une église ?</b> Rejoignez Force Chrétienne pour réseauter et obtenir le badge Membre vérifié.</span><button class="btn btn-sm" style="background:#0B1B3F;color:#fff" onClick=${() => { if (JOYAU_MODE) { goFC("signup"); return; } S.guest = false; UI.start = "signup"; rerender(); }}>Rejoindre</button></div>`}
+        ${!S.session && !JOYAU_MODE && html`<div class="row" style="margin-top:12px;padding:12px 14px;border-radius:16px;background:#FFF7DD"><${Shield} s=${30} /><span class="grow small" style="line-height:1.45"><b>Vous êtes membre d'une église ?</b> Rejoignez Force Chrétienne pour réseauter et obtenir le badge Membre vérifié.</span><button class="btn btn-sm" style="background:#0B1B3F;color:#fff" onClick=${() => { if (JOYAU_MODE) { goFC("signup"); return; } S.guest = false; UI.start = "signup"; rerender(); }}>Rejoindre</button></div>`}
         <div class="section-title"><h2>Explorer les univers</h2></div>
         <div class="bento">
           <button style="background:#D62839;color:#fff" onClick=${() => setCat("Gastronomie")}><strong>Gastronomie</strong><span class="s">Plats, jus, pâtisseries</span><img src=${IMG.attieke} alt="" /></button>
@@ -1368,7 +1380,6 @@ function JoyauTab() {
           <p style="position:relative;color:#DCE7FF;font-size:14px;line-height:1.5">Boutique gratuite et sans commission, ouverte à tous. Les commandes arrivent sur votre WhatsApp.</p>
           <button class="btn btn-jy" style="position:relative;align-self:flex-start" onClick=${openShop}>${myShop.data ? "Gérer ma boutique" : "Créer ma boutique"}</button>
         </div>`}
-      ${JOYAU_MODE && !isDesk() && html`<a href="/" class="row" style="margin-top:22px;padding:14px;border-radius:18px;background:var(--soft);text-decoration:none;color:var(--ink)"><${Shield} s=${34} /><span class="grow small" style="line-height:1.45">Joyau est la boutique de <b>Force Chrétienne</b>, le réseau des professionnels chrétiens.</span><${Icon} n="arrow" s=${18} /></a>`}
     </div>
     ${isDesk() && html`<${JoyauFooter} />`}
   </div>`;
@@ -1434,7 +1445,7 @@ function Seller({ id }) {
     </div>
     <div class="ov-body">
       ${s.description && html`<p style="line-height:1.6;color:#33405C;margin-bottom:16px">${s.description}</p>`}
-      ${s.owner && isMember() && s.owner !== uid() && html`<button class="btn btn-line btn-block" style="margin-bottom:16px" onClick=${() => push("profile", { id: s.owner })}>Voir le profil du vendeur</button>`}
+      ${!JOYAU_MODE && s.owner && isMember() && s.owner !== uid() && html`<button class="btn btn-line btn-block" style="margin-bottom:16px" onClick=${() => push("profile", { id: s.owner })}>Voir le profil du vendeur</button>`}
       <div class="pgrid">${list.map(p => html`<${ProductCard} key=${p.id} p=${p} />`)}</div>
       ${!prods.loading && !list.length && html`<${Empty} icon="store" title="Aucune annonce en ligne" />`}
       ${s.id && s.owner !== uid() && html`<div class="center" style="margin-top:18px"><button class="link" style="color:#B91C1C;font-size:13.5px" onClick=${() => openSheet("report", { shop_id: s.id, name: s.name })}><${Icon} n="flag" s=${15} c="#B91C1C" />Signaler cette boutique</button></div>`}
@@ -1462,7 +1473,7 @@ function Shop() {
     <div style="background:#FFC93C;padding:18px 16px" class="row"><span class="logo-sq" style="width:58px;height:58px;background:#1D4ED8;font-size:20px">${initials(s.name)}</span><span class="grow"><h2 style="font-size:21px">${s.name}</h2><span class="small" style="color:#4A3A10">${s.city} · WhatsApp ${s.whatsapp}</span></span></div>
     <div class="ov-body col" style="gap:16px">
       ${s.status === "pending" && html`<div class="demo-note" style="background:var(--warn-soft);color:var(--warn);line-height:1.5"><b>Boutique en attente de validation.</b> L'administrateur vérifie votre boutique. Ajoutez déjà vos produits : ils seront visibles par les acheteurs dès la validation, et vous serez prévenu.</div>`}
-      ${s.status === "suspended" && html`<div class="demo-note" style="background:var(--danger-soft);color:var(--danger);line-height:1.5"><b>Boutique suspendue</b> par l'administrateur : vos annonces ne sont plus visibles sur Joyau. Contactez Force Chrétienne pour en savoir plus.</div>`}
+      ${s.status === "suspended" && html`<div class="demo-note" style="background:var(--danger-soft);color:var(--danger);line-height:1.5"><b>Boutique suspendue</b> par l'administrateur : vos annonces ne sont plus visibles sur Joyau. Contactez ${SUPPORT} pour en savoir plus.</div>`}
       ${(s.status === "pending" || isSeller()) && html`<${PushCard} compact title="Soyez prévenu sur ce téléphone" text="Validation de votre boutique et nouvelles de Joyau : recevez une notification, même application fermée." />`}
       <div class="row" style="gap:8px"><div class="stat"><b>${list.filter(p => p.status === "online").length}</b><span>en ligne</span></div><div class="stat"><b>${views}</b><span>vues</span></div><div class="stat"><b>${clicks}</b><span>commandes WhatsApp</span></div></div>
       <button class="btn btn-j btn-block" onClick=${() => push("productForm", { shop: s })}><${Icon} n="plus" s=${19} w=${2.6} />Ajouter un produit ou un service</button>
@@ -1478,7 +1489,7 @@ function Shop() {
             <button class="link" style="font-size:13px;color:#B91C1C" onClick=${() => openSheet("confirm", { title: "Supprimer cette annonce ?", text: "« " + p.name + " » sera retirée de Joyau. Cette action est définitive.", ok: "Supprimer", fn: async () => { await q(sb.from("products").delete().eq("id", p.id)); toast("Annonce supprimée."); } })}>Supprimer</button></span></span>
       </div>`)}
       ${!mine.loading && !list.length && html`<${Empty} icon="store" title="Votre boutique est vide" text=${s.status === "active" ? "Ajoutez votre premier produit ou service : il sera visible par tous les acheteurs de Joyau." : "Ajoutez votre premier produit ou service : il sera visible dès la validation de votre boutique."} />`}
-      ${isSeller() && html`<div class="row" style="padding:14px;border-radius:18px;background:#FFF7DD;align-items:flex-start"><${Shield} s=${32} /><span class="grow small" style="line-height:1.5"><b>Vous êtes membre d'une église ?</b> Rejoignez Force Chrétienne : réseau professionnel, opportunités et badge <b>Membre vérifié</b> sur votre boutique.<br /><button class="link" style="margin-top:6px" onClick=${startUpgrade}>Rejoindre Force Chrétienne</button></span></div>`}
+      ${isSeller() && !JOYAU_MODE && html`<div class="row" style="padding:14px;border-radius:18px;background:#FFF7DD;align-items:flex-start"><${Shield} s=${32} /><span class="grow small" style="line-height:1.5"><b>Vous êtes membre d'une église ?</b> Rejoignez Force Chrétienne : réseau professionnel, opportunités et badge <b>Membre vérifié</b> sur votre boutique.<br /><button class="link" style="margin-top:6px" onClick=${startUpgrade}>Rejoindre Force Chrétienne</button></span></div>`}
       ${(isSeller() || JOYAU_MODE) && html`<button class="link" style="align-self:center;margin-top:4px" onClick=${async () => { await signOut(); if (!JOYAU_MODE) { S.guest = true; UI.tab = "joyau"; rerender(); } }}>Se déconnecter</button>`}
     </div>
   </div>`;
@@ -1648,11 +1659,12 @@ function DeskMessages() {
 /* Joyau : flèches des bannières et pied de page */
 function JoyauFooter() {
   return html`<footer class="j-foot"><div class="j-foot-in">
-    <div class="col" style="gap:12px;max-width:320px"><span class="j-logo"><span class="sq"><${Bag} s=${28} /></span><span><b style="color:#fff">joyau</b><small style="color:var(--j-yellow)">ICI, ON VEND TOUT</small></span></span><span class="small" style="color:#C7D4F0;line-height:1.6">La boutique de Force Chrétienne : achetez auprès de vendeurs de confiance et commandez directement sur WhatsApp.</span></div>
+    <div class="col" style="gap:12px;max-width:320px"><span class="j-logo"><span class="sq"><${Bag} s=${28} /></span><span><b style="color:#fff">joyau</b><small style="color:var(--j-yellow)">ICI, ON VEND TOUT</small></span></span><span class="small" style="color:#C7D4F0;line-height:1.6">${JOYAU_MODE ? "Achetez auprès de vendeurs de confiance et commandez directement sur WhatsApp." : "La boutique de Force Chrétienne : achetez auprès de vendeurs de confiance et commandez directement sur WhatsApp."}</span></div>
     <div class="col" style="gap:9px"><b>Acheter</b>${["Immobilier", "Gastronomie", "Mode", "Services"].map(c => html`<button key=${c} class="j-foot-l" onClick=${() => { UI.jcat = c; rerender(); try { window.scrollTo(0, 0); } catch (e) {} }}>${c === "Services" ? "Prestations de services" : c}</button>`)}</div>
     <div class="col" style="gap:9px"><b>Vendre</b><button class="j-foot-l" onClick=${openShop}>Ouvrir ma boutique</button><button class="j-foot-l" onClick=${openShop}>Espace vendeur</button><span class="small" style="color:#C7D4F0">Gratuit et sans commission</span></div>
-    <div class="col" style="gap:9px"><b>Force Chrétienne</b>${JOYAU_MODE ? html`<a class="j-foot-l" href="/">Le réseau des professionnels chrétiens</a>` : html`<button class="j-foot-l" onClick=${() => deskGo("home")}>Le réseau des professionnels chrétiens</button>`}<button class="j-foot-l" onClick=${() => push("favs")}>Mes favoris</button></div>
-  </div><div class="j-foot-b">© ${new Date().getFullYear()} Joyau · Force Chrétienne · Paiement et livraison à convenir directement avec le vendeur.</div></footer>`;
+    ${JOYAU_MODE ? html`<div class="col" style="gap:9px"><b>Mon espace</b><button class="j-foot-l" onClick=${() => push("favs")}>Mes favoris</button><button class="j-foot-l" onClick=${installJoyau}>Installer l'application</button></div>`
+      : html`<div class="col" style="gap:9px"><b>Force Chrétienne</b><button class="j-foot-l" onClick=${() => deskGo("home")}>Le réseau des professionnels chrétiens</button><button class="j-foot-l" onClick=${() => push("favs")}>Mes favoris</button></div>`}
+  </div><div class="j-foot-b">© ${new Date().getFullYear()} Joyau${JOYAU_MODE ? "" : " · Force Chrétienne"} · Paiement et livraison à convenir directement avec le vendeur.</div></footer>`;
 }
 
 /* ===== Profil, installation, administration, navigation ===== */
@@ -1953,7 +1965,7 @@ function App() {
   const top = UI.stack[UI.stack.length - 1];
   let screen;
   if (!S.booted) screen = html`<div class="welcome" style="align-items:center;justify-content:center;gap:18px"><${Shield} s=${84} /><span class="spin"></span></div>`;
-  else if (JOYAU_MODE) screen = html`<main><${JoyauTab} /></main>`;
+  else if (JOYAU_MODE) screen = S.recovery && S.session ? html`<div class="j-scope"><${NewPassword} /></div>` : html`<main><${JoyauTab} /></main>`;
   else if (S.recovery && S.session) screen = html`<${NewPassword} />`;
   else if (UI.start === "login" && !S.session) screen = html`<${Login} />`;
   else if (UI.start === "signup" && !S.session) screen = html`<${Signup} />`;

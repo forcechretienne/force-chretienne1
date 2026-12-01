@@ -296,7 +296,7 @@ function App() {
   const top = UI.stack[UI.stack.length - 1];
   let screen;
   if (!S.booted) screen = html`<div class="welcome" style="align-items:center;justify-content:center;gap:18px"><${Shield} s=${84} /><span class="spin"></span></div>`;
-  else if (JOYAU_MODE) screen = html`<main><${JoyauTab} /></main>`;
+  else if (JOYAU_MODE) screen = S.recovery && S.session ? html`<div class="j-scope"><${NewPassword} /></div>` : html`<main><${JoyauTab} /></main>`;
   else if (S.recovery && S.session) screen = html`<${NewPassword} />`;
   else if (UI.start === "login" && !S.session) screen = html`<${Login} />`;
   else if (UI.start === "signup" && !S.session) screen = html`<${Signup} />`;

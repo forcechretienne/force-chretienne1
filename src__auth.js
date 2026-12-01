@@ -131,11 +131,11 @@ function NewPassword() {
     setBusy(false);
   };
   return html`<div class="welcome"><form class="col" style="padding:40px 20px;gap:16px" onSubmit=${submit}>
-    <${Shield} s=${52} /><h1 style="font-size:26px">Nouveau mot de passe</h1>
+    ${JOYAU_MODE ? html`<${JoyauLogo} />` : html`<${Shield} s=${52} />`}<h1 style="font-size:26px">Nouveau mot de passe</h1>
     <${Field} label="Nouveau mot de passe" hint="8 caractères minimum"><input id="np-1" class="input" type="password" autocomplete="new-password" value=${pw} onInput=${e => setPw(e.target.value)} /><//>
     <${Field} label="Confirmer"><input id="np-2" class="input" type="password" autocomplete="new-password" value=${pw2} onInput=${e => setPw2(e.target.value)} /><//>
     ${err && html`<span class="err-msg">${err}</span>`}
-    <${Busy} on=${busy} type="submit">Enregistrer<//>
+    <${Busy} on=${busy} type="submit" cls=${JOYAU_MODE ? "btn btn-j btn-block" : "btn btn-gold btn-block"}>Enregistrer<//>
   </form></div>`;
 }
 

@@ -2,7 +2,7 @@
   "id": "/joyau",
   "name": "Joyau",
   "short_name": "Joyau",
-  "description": "Ici, on vend tout. La boutique de Force Chrétienne : commandez aux vendeurs sur WhatsApp.",
+  "description": "Ici, on vend tout. Achetez auprès de vendeurs de confiance et commandez sur WhatsApp.",
   "lang": "fr",
   "start_url": "/joyau",
   "scope": "/joyau",

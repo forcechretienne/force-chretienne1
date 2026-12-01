@@ -902,5 +902,44 @@ grant execute on function public.can_sell() to anon, authenticated;
 update public.shops set verified = verified;  -- calcule le badge des boutiques existantes
 
 
+-- ---------------------------------------------------------------------
+-- 15. Joyau sans mention de Force Chrétienne (notifications des vendeurs)
+-- ---------------------------------------------------------------------
+create or replace function public.on_shop_status() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if tg_op = 'INSERT' then
+    if new.status = 'pending' then
+      perform public.notify_admins('Nouvelle boutique Joyau à valider : « ' || new.name || ' » (' || coalesce(new.city, '') || ').');
+    end if;
+  elsif new.status <> old.status then
+    if new.status = 'active' then
+      perform public.notify(new.owner, 'joyau', 'Votre boutique « ' || new.name || ' » est validée : vos produits sont maintenant visibles sur Joyau.', 'shop');
+    elsif new.status = 'suspended' then
+      perform public.notify(new.owner, 'joyau', 'Votre boutique « ' || new.name || ' » a été suspendue. Contactez le service client Joyau pour en savoir plus.', 'shop');
+    end if;
+  end if;
+  return new;
+end $$;
+
+-- Les notifications Joyau ouvrent l'application Joyau (titre « Joyau », lien /joyau)
+create or replace function public.on_notification_push() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare v_title text; v_url text;
+begin
+  v_title := case new.kind
+    when 'admin' then 'Force Chrétienne'
+    when 'person' then 'Mon réseau'
+    when 'comment' then 'Nouveau commentaire'
+    when 'like' then 'J''aime'
+    when 'job' then 'Opportunités'
+    when 'joyau' then 'Joyau'
+    else 'Force Chrétienne' end;
+  v_url := case when new.kind = 'joyau' then '/joyau?open=' else '/?open=' end || coalesce(nullif(new.link, ''), 'notifs');
+  perform public.enqueue_push(new.user_id, v_title, new.text, v_url, new.id::text);
+  return new;
+end $$;
+
+
 -- Fin. Vérification : la requête suivante doit afficher les deux e-mails administrateurs.
 select email as administrateurs from public.admin_emails;

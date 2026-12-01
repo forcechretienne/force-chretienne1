@@ -12,6 +12,8 @@ const PROFILE_COLS = "id,nom,prenoms,profession,entreprise,photo_url,eglise,asse
 
 /* Mode « Joyau seul » : ouvert par le lien /joyau (application Joyau installée à part) */
 const JOYAU_MODE = window.FC_MODE === "joyau";
+/* Dans l'application Joyau seule, aucune mention de Force Chrétienne */
+const SUPPORT = JOYAU_MODE ? "le service client Joyau" : "Force Chrétienne";
 function goFC(start) { location.href = "/" + (start ? "?start=" + start : ""); }
 async function shareLink(title, text, url) {
   try { if (navigator.share) { await navigator.share({ title, text, url }); return; } } catch (e) { if (e && e.name === "AbortError") return; }
@@ -251,7 +253,7 @@ function Avatar({ p, size = 44 }) {
   return html`<span class="av" style=${`width:${size}px;height:${size}px;background:${bg};color:${fg};font-size:${Math.round(size / 2.7)}px`}>${p && p.photo_url ? html`<img src=${p.photo_url} alt="" loading="lazy" />` : initials(fullName(p))}</span>`;
 }
 function Verified({ s = 15 }) {
-  return html`<span class="verified" title="Membre vérifié"><svg width=${s} height=${s} viewBox="0 0 24 24" aria-label="Membre vérifié" role="img"><path d="M12 2l2.4 1.8 3-.2.9 2.9 2.5 1.7-1 2.8 1 2.8-2.5 1.7-.9 2.9-3-.2L12 22l-2.4-1.8-3 .2-.9-2.9L3.2 15.8l1-2.8-1-2.8 2.5-1.7.9-2.9 3 .2z" fill="url(#fcGold)"></path><path d="M8.5 12l2.5 2.5 4.5-5" fill="none" stroke="#23262D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg></span>`;
+  return html`<span class="verified" title=${JOYAU_MODE ? "Vendeur vérifié" : "Membre vérifié"}><svg width=${s} height=${s} viewBox="0 0 24 24" aria-label=${JOYAU_MODE ? "Vendeur vérifié" : "Membre vérifié"} role="img"><path d="M12 2l2.4 1.8 3-.2.9 2.9 2.5 1.7-1 2.8 1 2.8-2.5 1.7-.9 2.9-3-.2L12 22l-2.4-1.8-3 .2-.9-2.9L3.2 15.8l1-2.8-1-2.8 2.5-1.7.9-2.9 3 .2z" fill="url(#fcGold)"></path><path d="M8.5 12l2.5 2.5 4.5-5" fill="none" stroke="#23262D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg></span>`;
 }
 function OvHead({ title, right, onBack }) {
   return html`<div class="ov-head"><button class="icon-btn" onClick=${onBack || back} aria-label="Retour"><${Icon} n="back" /></button><h1>${title}</h1>${right || ""}</div>`;
