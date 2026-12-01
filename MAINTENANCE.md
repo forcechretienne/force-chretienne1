@@ -23,6 +23,10 @@ Application web mobile (PWA) : Force Chrétienne (réseau social des professionn
 - Bouton « Signaler » sur les annonces et boutiques (table reports) ; l'admin peut suspendre une boutique.
 - Un vendeur peut demander à rejoindre Force Chrétienne depuis sa boutique (carte de membre, validation admin).
 
+## Version ordinateur
+- Au-dessus de 1024 px de large, l'application passe en mise en page ordinateur (src__desk.js + bloc « VERSION ORDINATEUR » à la fin de src__app.css). En dessous, la version mobile est strictement inchangée.
+- Force Chrétienne : barre de navigation en haut, fil sur 3 colonnes, messagerie en 2 panneaux, fenêtres centrées. Joyau : grande recherche, bannières larges avec flèches, 5 annonces par ligne, fiche produit sur 2 colonnes, pied de page.
+
 ## Fichiers
 - **Sources à modifier** : `src__core.js` (socle, cache, icônes, composants), `src__auth.js` (comptes, inscription, adhésion), `src__social.js` (fil, réseau, profils, messagerie, notifications), `src__opps.js` (emplois, services, affaires), `src__joyau.js` (marketplace, boutiques), `src__main.js` (profil, admin, navigation, installation), `src__app.css` (styles), `tpl__index.html`, `tpl__joyau.html`, `tpl__sw.js`, `img__*.svg` (illustrations).
 - **Fichiers générés** (ne pas modifier à la main) : `app.js`, `app.css`, `index.html`, `joyau.html`, `sw.js` → produits par `python3 build.py`.

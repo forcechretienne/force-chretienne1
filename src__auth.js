@@ -41,7 +41,7 @@ function openFromUrl(search) {
   if (v === "notifs") { UI.stack = []; push("notifs"); }
   else if (v === "admin") { UI.stack = []; if (isAdmin()) push("admin"); }
   else if (v === "network" || v === "home" || v === "opps" || v === "messages") go(v);
-  else if (v.startsWith("chat:")) { UI.tab = "messages"; UI.stack = []; push("chat", { id: v.slice(5) }); }
+  else if (v.startsWith("chat:")) { UI.tab = "messages"; UI.stack = []; if (isDesk()) UI.dkChat = v.slice(5); else push("chat", { id: v.slice(5) }); }
   else if (v.startsWith("profile:")) { UI.stack = []; push("profile", { id: v.slice(8) }); }
   refresh();
 }
@@ -58,7 +58,7 @@ function stopRealtime() { if (RT) { try { sb.removeChannel(RT); } catch (e) {} R
 async function signOut() { stopRealtime(); await sb.auth.signOut(); S.session = null; S.me = null; S.guest = false; UI.stack = []; UI.tab = "home"; UI.start = ""; for (const k in CACHE) delete CACHE[k]; refresh(); }
 
 function Welcome() {
-  return html`<div class="welcome">
+  return html`<div class="welcome w-home">
     <div class="hero">
       <span class="halo"></span>
       <span style="position:relative"><${Shield} s=${92} /></span>

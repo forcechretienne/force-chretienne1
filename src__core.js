@@ -36,6 +36,9 @@ function isSeller() { return !!(S.me && S.me.account_type === "seller"); }
 function canSell() { return !!(S.me && (S.me.status === "active" || S.me.status === "pending")); }
 /* Un vendeur Joyau demande à rejoindre le réseau Force Chrétienne */
 function startUpgrade() { if (JOYAU_MODE) { goFC("upgrade"); return; } S.guest = false; UI.sheet = null; UI.stack = []; UI.start = "upgrade"; rerender(); }
+/* Ordinateur : écran de 1024 px et plus (téléphones et tablettes gardent la version mobile) */
+const DESK_MQ = window.matchMedia ? window.matchMedia("(min-width: 1024px)") : null;
+function isDesk() { return !!(DESK_MQ && DESK_MQ.matches); }
 function isAdmin() { return !!(S.me && S.me.role === "admin"); }
 function uid() { return S.session ? S.session.user.id : null; }
 
@@ -181,6 +184,7 @@ function toggleFav(id) { const f = getFavs(); const i = f.indexOf(id); if (i >= 
 
 /* ===== Icônes ===== */
 const ICONS = {
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
   home: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-5h4v5"/>',
   users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7"/><path d="M18 14a6 6 0 0 1 3.5 6"/>',
   chat: '<path d="M4 5h16v11H9l-5 4z"/>',

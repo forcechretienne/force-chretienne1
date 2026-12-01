@@ -38,6 +38,9 @@ function isSeller() { return !!(S.me && S.me.account_type === "seller"); }
 function canSell() { return !!(S.me && (S.me.status === "active" || S.me.status === "pending")); }
 /* Un vendeur Joyau demande à rejoindre le réseau Force Chrétienne */
 function startUpgrade() { if (JOYAU_MODE) { goFC("upgrade"); return; } S.guest = false; UI.sheet = null; UI.stack = []; UI.start = "upgrade"; rerender(); }
+/* Ordinateur : écran de 1024 px et plus (téléphones et tablettes gardent la version mobile) */
+const DESK_MQ = window.matchMedia ? window.matchMedia("(min-width: 1024px)") : null;
+function isDesk() { return !!(DESK_MQ && DESK_MQ.matches); }
 function isAdmin() { return !!(S.me && S.me.role === "admin"); }
 function uid() { return S.session ? S.session.user.id : null; }
 
@@ -183,6 +186,7 @@ function toggleFav(id) { const f = getFavs(); const i = f.indexOf(id); if (i >= 
 
 /* ===== Icônes ===== */
 const ICONS = {
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
   home: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-5h4v5"/>',
   users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7"/><path d="M18 14a6 6 0 0 1 3.5 6"/>',
   chat: '<path d="M4 5h16v11H9l-5 4z"/>',
@@ -340,7 +344,7 @@ function openFromUrl(search) {
   if (v === "notifs") { UI.stack = []; push("notifs"); }
   else if (v === "admin") { UI.stack = []; if (isAdmin()) push("admin"); }
   else if (v === "network" || v === "home" || v === "opps" || v === "messages") go(v);
-  else if (v.startsWith("chat:")) { UI.tab = "messages"; UI.stack = []; push("chat", { id: v.slice(5) }); }
+  else if (v.startsWith("chat:")) { UI.tab = "messages"; UI.stack = []; if (isDesk()) UI.dkChat = v.slice(5); else push("chat", { id: v.slice(5) }); }
   else if (v.startsWith("profile:")) { UI.stack = []; push("profile", { id: v.slice(8) }); }
   refresh();
 }
@@ -357,7 +361,7 @@ function stopRealtime() { if (RT) { try { sb.removeChannel(RT); } catch (e) {} R
 async function signOut() { stopRealtime(); await sb.auth.signOut(); S.session = null; S.me = null; S.guest = false; UI.stack = []; UI.tab = "home"; UI.start = ""; for (const k in CACHE) delete CACHE[k]; refresh(); }
 
 function Welcome() {
-  return html`<div class="welcome">
+  return html`<div class="welcome w-home">
     <div class="hero">
       <span class="halo"></span>
       <span style="position:relative"><${Shield} s=${92} /></span>
@@ -669,9 +673,9 @@ function HomeTab() {
     ${!UI.pushHidden && html`<div style="margin-top:12px;position:relative"><${PushCard} compact onDone=${() => { UI.pushHidden = true; }} /></div>`}
     ${posts.loading && !list.length && html`<${Loading} />`}
     ${list.slice(0, 2).map(p => html`<${PostCard} key=${p.id} p=${p} />`)}
-    ${strip}
+    ${!isDesk() && strip}
     ${list.slice(2, 4).map(p => html`<${PostCard} key=${p.id} p=${p} />`)}
-    ${jobBlock}
+    ${!isDesk() && jobBlock}
     ${list.slice(4).map(p => html`<${PostCard} key=${p.id} p=${p} />`)}
     ${!posts.loading && !list.length && html`<${Empty} icon="star" title="Soyez le premier à publier" text="Présentez-vous, partagez un témoignage ou une opportunité : le fil de Force Chrétienne commence avec vous." />`}
     ${list.length > 0 && html`<p class="center tiny muted" style="padding:24px 0">Vous êtes à jour. Que Dieu bénisse votre journée, ${S.me.prenoms.split(" ")[0]} !</p>`}
@@ -721,7 +725,7 @@ async function removeConn(c) { try { await q(sb.from("connections").delete().eq(
 
 function NetworkTab() {
   const [mode, setMode] = useState(UI.net || "mine");
-  const [qq, setQ] = useState("");
+  const [qq, setQ] = useState(() => { const v = UI.netq || ""; UI.netq = ""; return v; });
   const conns = useData("conns", fetchConns);
   const mem = useData("members", fetchMembers);
   const setM = v => { UI.net = v; setMode(v); };
@@ -808,6 +812,7 @@ function Profile({ id }) {
 const MSG_SEL = "*, s:profiles!messages_sender_fkey(" + PROFILE_COLS + "), r:profiles!messages_recipient_fkey(" + PROFILE_COLS + ")";
 function openChat(id) {
   if (!isMember()) { openSheet("join", { what: "La messagerie" }); return; }
+  if (isDesk()) { UI.dkChat = id; go("messages"); return; }
   push("chat", { id });
 }
 function MessagesTab() {
@@ -828,7 +833,7 @@ function MessagesTab() {
     </div>
     <div style="margin-top:6px">
       ${msgs.loading && !msgs.data && html`<${Loading} />`}
-      ${list.map(c => html`<button key=${c.other.id} class="list-row" style="width:100%;border-left:0;border-right:0;border-top:0;background:none;text-align:left" onClick=${() => push("chat", { id: c.other.id })}>
+      ${list.map(c => html`<button key=${c.other.id} class="list-row" style="width:100%;border-left:0;border-right:0;border-top:0;background:none;text-align:left" onClick=${() => { if (isDesk()) { UI.dkChat = c.other.id; rerender(); } else push("chat", { id: c.other.id }); }}>
         <${Avatar} p=${c.other} size=${52} />
         <span class="grow" style="min-width:0"><span class="row" style="justify-content:space-between"><b>${fullName(c.other)}</b><span class="tiny muted">${ago(c.last.created_at)}</span></span>
           <span class="row" style="justify-content:space-between"><span class="small" style=${"white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" + (c.unread ? "font-weight:700;color:var(--ink)" : "color:var(--muted)")}>${c.last.sender === uid() ? "Vous : " : ""}${c.last.text}</span>${c.unread ? html`<span class="badge" style="position:static;flex:none">${c.unread}</span>` : ""}</span></span>
@@ -837,7 +842,7 @@ function MessagesTab() {
     </div>
   </div>`;
 }
-function Chat({ id }) {
+function Chat({ id, inline }) {
   const other = useData("profile:" + id, () => q(sb.from("profiles").select(PROFILE_COLS).eq("id", id).maybeSingle()));
   const msgs = useData("thread:" + id, () => q(sb.from("messages").select("*").or("and(sender.eq." + uid() + ",recipient.eq." + id + "),and(sender.eq." + id + ",recipient.eq." + uid() + ")").order("created_at").limit(500)));
   const [t, setT] = useState(""); const [busy, setBusy] = useState(false);
@@ -854,8 +859,8 @@ function Chat({ id }) {
     try { await q(sb.from("messages").insert({ sender: uid(), recipient: id, text: t.trim() })); setT(""); refresh(); } catch (x) { fail(x); }
     setBusy(false);
   };
-  return html`<div class="overlay">
-    <div class="ov-head"><button class="icon-btn" onClick=${back} aria-label="Retour"><${Icon} n="back" /></button>
+  return html`<div class=${inline ? "dk-chat" : "overlay"}>
+    <div class="ov-head">${!inline && html`<button class="icon-btn" onClick=${back} aria-label="Retour"><${Icon} n="back" /></button>`}
       <button class="row grow" style="border:0;background:none;padding:0;text-align:left;min-width:0" onClick=${() => push("profile", { id })}><${Avatar} p=${m} size=${40} /><span style="min-width:0"><b style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${m ? fullName(m) : "…"}</b><span class="tiny muted">${jobLine(m)}</span></span></button></div>
     <div class="thread">
       <span class="pill pill-grey" style="align-self:center">Conversation entre membres vérifiés</span>
@@ -1267,6 +1272,7 @@ function Slider({ slides, sponso }) {
       </div>`)}
     </div>
     ${sponso && html`<span class="sponso">SPONSORISÉ</span>`}
+    ${isDesk() && n > 1 && html`<button class="sl-arrow l" aria-label="Diapositive précédente" onClick=${() => setI(x => (x - 1 + n) % n)}><${Icon} n="back" s=${22} /></button><button class="sl-arrow r" aria-label="Diapositive suivante" onClick=${() => setI(x => (x + 1) % n)}><span style="display:inline-flex;transform:scaleX(-1)"><${Icon} n="back" s=${22} /></span></button>`}
     <div class="dots">${slides.map((x, k) => html`<button key=${k} aria-label=${"Diapositive " + (k + 1)} class=${k === i ? "on" : ""} style=${"background:" + (dark ? (k === i ? "#0B1B3F" : "rgba(11,27,63,.3)") : (k === i ? "#fff" : "rgba(255,255,255,.5)"))} onClick=${() => setI(k)}></button>`)}</div>
   </div>`;
 }
@@ -1325,7 +1331,7 @@ function JoyauTab() {
   const catIcon = c => c === "Immobilier" ? html`<${Icon} n="building" s=${16} />` : c === "Services" ? html`<${Icon} n="tool" s=${16} />` : "";
   return html`<div class="j-scope" style="padding-bottom:120px">
     <${JoyauTop} hasShop=${!!myShop.data} />
-    <div style="padding:12px 16px 0">
+    <div class="j-body" style="padding:12px 16px 0">
       <div class="chips">${CATS.map(c => html`<button key=${c} class=${"chip" + (c === cat ? " on" : "")} onClick=${() => setCat(c)}>${catIcon(c)}${c === "Services" ? "Prestations de services" : c}</button>`)}</div>
       ${!searching && html`
         <${Slider} slides=${HERO} />
@@ -1356,14 +1362,15 @@ function JoyauTab() {
           <span class="row"><span class="logo-sq" style=${"width:42px;height:42px;background:" + ["#1D4ED8", "#D62839", "#0B1B3F", "#1F3FC4", "#2563EB"][k % 5]}>${initials(s.shop.name)}</span><span class="grow" style="min-width:0"><b style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${s.shop.name}</b><span class="tiny" style="color:var(--j-muted)">${s.shop.city}</span></span></span>
           <span class="row" style="gap:6px">${s.items.map(it => html`<span key=${it.id} style="flex:1;height:64px;border-radius:12px;background:#fff;overflow:hidden"><img src=${it.photo_url} alt="" style="width:100%;height:100%;object-fit:cover" loading="lazy" /></span>`)}</span>
         </button>`)}</div>`}
-        <div style="margin-top:26px;background:#1D4ED8;color:#fff;border-radius:24px;padding:24px 20px;position:relative;overflow:hidden" class="col">
+        <div style="margin-top:26px;background:#1D4ED8;color:#fff;border-radius:24px;padding:24px 20px;position:relative;overflow:hidden" class="col j-cta">
           <span style="position:absolute;right:-60px;top:-90px;width:220px;height:220px;border-radius:999px;border:36px solid #2563EB"></span>
           <h2 style="position:relative;font-size:25px;line-height:1.05">Vous vendez ?<br />Joyau vous amène les clients.</h2>
           <p style="position:relative;color:#DCE7FF;font-size:14px;line-height:1.5">Boutique gratuite et sans commission, ouverte à tous. Les commandes arrivent sur votre WhatsApp.</p>
           <button class="btn btn-jy" style="position:relative;align-self:flex-start" onClick=${openShop}>${myShop.data ? "Gérer ma boutique" : "Créer ma boutique"}</button>
         </div>`}
-      ${JOYAU_MODE && html`<a href="/" class="row" style="margin-top:22px;padding:14px;border-radius:18px;background:var(--soft);text-decoration:none;color:var(--ink)"><${Shield} s=${34} /><span class="grow small" style="line-height:1.45">Joyau est la boutique de <b>Force Chrétienne</b>, le réseau des professionnels chrétiens.</span><${Icon} n="arrow" s=${18} /></a>`}
+      ${JOYAU_MODE && !isDesk() && html`<a href="/" class="row" style="margin-top:22px;padding:14px;border-radius:18px;background:var(--soft);text-decoration:none;color:var(--ink)"><${Shield} s=${34} /><span class="grow small" style="line-height:1.45">Joyau est la boutique de <b>Force Chrétienne</b>, le réseau des professionnels chrétiens.</span><${Icon} n="arrow" s=${18} /></a>`}
     </div>
+    ${isDesk() && html`<${JoyauFooter} />`}
   </div>`;
 }
 
@@ -1384,9 +1391,9 @@ function Product({ id }) {
   if (sizes.length) lines.push("• " + (p.size_label || "Taille") + " : " + sizes[s]);
   lines.push("• Quantité : " + n, "• Prix unitaire : " + fmt(p.price), "• Total : " + fmt(p.price * n), "", "Merci de me confirmer la disponibilité, le paiement et la livraison.");
   const msg = lines.join("\n");
-  return html`<div class="overlay j-scope">
+  return html`<div class="overlay j-scope wide">
     <${OvHead} title=${shop.name || "Joyau"} right=${html`<button class="icon-btn" style="background:var(--j-soft)" aria-label="Partager ce produit" onClick=${() => shareLink(p.name, p.name + " à " + fmt(p.price) + " sur Joyau", location.origin + "/joyau?p=" + p.id)}><${Icon} n="share" s=${19} c="#0B1B3F" /></button><button class="icon-btn" style="background:var(--j-soft)" aria-label=${fav ? "Retirer des favoris" : "Ajouter aux favoris"} onClick=${() => toggleFav(p.id)}><${Icon} n="heart" s=${20} c=${fav ? "#D62839" : "#0B1B3F"} fill=${fav ? "#D62839" : "none"} /></button>`} />
-    <div style="aspect-ratio:1/1;max-height:420px;width:100%;background:var(--j-soft);overflow:hidden"><img src=${p.photo_url} alt=${p.name} style="width:100%;height:100%;object-fit:cover;display:block" /></div>
+    <div class="prod-grid"><div class="prod-ph" style="aspect-ratio:1/1;max-height:420px;width:100%;background:var(--j-soft);overflow:hidden"><img src=${p.photo_url} alt=${p.name} style="width:100%;height:100%;object-fit:cover;display:block" /></div>
     <div class="ov-body col" style="gap:16px">
       ${p.owner === uid() && shop.status && shop.status !== "active" && html`<div class="demo-note" style="background:var(--warn-soft);color:var(--warn)">${shop.status === "pending" ? "Votre boutique est en attente de validation : cette annonce sera visible par les acheteurs dès qu'elle sera validée." : "Votre boutique est suspendue : cette annonce n'est pas visible."}</div>`}
       ${p.status !== "online" && html`<div class="demo-note" style="background:var(--warn-soft);color:var(--warn)">${p.status === "hidden_admin" ? "Annonce masquée par l'administrateur." : "Annonce masquée : seuls vous la voyez."}</div>`}
@@ -1401,7 +1408,7 @@ function Product({ id }) {
       <button class="btn btn-line btn-block" style="border-color:var(--j-line);color:#1D4ED8" onClick=${() => shareLink(p.name, p.name + " à " + fmt(p.price) + " sur Joyau", location.origin + "/joyau?p=" + p.id)}><${Icon} n="share" s=${18} />Partager ce produit</button>
       ${others.length > 0 && html`<div><div class="section-title" style="margin-top:8px"><h2 style="font-size:18px">Du même vendeur</h2></div><div class="pgrid">${others.map(x => html`<${ProductCard} key=${x.id} p=${x} />`)}</div></div>`}
       ${p.owner !== uid() && html`<button class="link" style="align-self:center;color:#B91C1C;font-size:13.5px" onClick=${() => openSheet("report", { product_id: p.id, shop_id: p.shop_id, name: p.name })}><${Icon} n="flag" s=${15} c="#B91C1C" />Signaler cette annonce</button>`}
-    </div>
+    </div></div>
   </div>`;
 }
 function WaSheet({ msg, num, seller }) {
@@ -1419,7 +1426,7 @@ function Seller({ id }) {
   const prods = useData("shop-products:" + id, () => q(sb.from("products").select(PROD_SEL).eq("shop_id", id).eq("status", "online").order("created_at", { ascending: false })));
   const s = shop.data || {};
   const list = prods.data || [];
-  return html`<div class="overlay j-scope"><${OvHead} title=${s.name || "Boutique"} right=${s.id && html`<button class="icon-btn" style="background:var(--j-soft)" aria-label="Partager la boutique" onClick=${() => shareLink(s.name, "La boutique " + s.name + " sur Joyau", location.origin + "/joyau?s=" + s.id)}><${Icon} n="share" s=${19} c="#0B1B3F" /></button>`} />
+  return html`<div class="overlay j-scope wide"><${OvHead} title=${s.name || "Boutique"} right=${s.id && html`<button class="icon-btn" style="background:var(--j-soft)" aria-label="Partager la boutique" onClick=${() => shareLink(s.name, "La boutique " + s.name + " sur Joyau", location.origin + "/joyau?s=" + s.id)}><${Icon} n="share" s=${19} c="#0B1B3F" /></button>`} />
     <div style="background:#1D4ED8;color:#fff;padding:22px 16px;position:relative;overflow:hidden" class="row">
       <span style="position:absolute;right:-50px;top:-70px;width:180px;height:180px;border-radius:999px;border:30px solid #2563EB"></span>
       <span class="logo-sq" style="position:relative;width:64px;height:64px;font-size:22px;background:#FFC93C;color:#0B1B3F">${initials(s.name)}</span>
@@ -1450,7 +1457,7 @@ function Shop() {
   const s = shop.data, list = mine.data || [];
   const views = list.reduce((a, p) => a + (p.views || 0), 0), clicks = list.reduce((a, p) => a + (p.clicks || 0), 0);
   const toggle = async p => { try { await q(sb.from("products").update({ status: p.status === "online" ? "hidden" : "online" }).eq("id", p.id)); refresh(); } catch (e) { fail(e); } };
-  return html`<div class="overlay j-scope">
+  return html`<div class="overlay j-scope wide">
     <${OvHead} title="Ma boutique Joyau" right=${html`<button class="icon-btn" style="background:var(--j-soft)" aria-label="Modifier la boutique" onClick=${() => push("shopEdit")}><${Icon} n="edit" s=${19} /></button>`} />
     <div style="background:#FFC93C;padding:18px 16px" class="row"><span class="logo-sq" style="width:58px;height:58px;background:#1D4ED8;font-size:20px">${initials(s.name)}</span><span class="grow"><h2 style="font-size:21px">${s.name}</h2><span class="small" style="color:#4A3A10">${s.city} · WhatsApp ${s.whatsapp}</span></span></div>
     <div class="ov-body col" style="gap:16px">
@@ -1542,6 +1549,110 @@ function ProductForm({ shop, edit }) {
       ${err && html`<span class="err-msg">${err}</span>`}
       <${Busy} on=${busy} cls="btn btn-j btn-block" onClick=${submit}>${edit ? "Enregistrer" : "Mettre en ligne"}<//>
     </div></div>`;
+}
+
+/* ===== Version ordinateur (écrans de 1024 px et plus) =====
+   Ces composants ne s'affichent que sur ordinateur (isDesk()). Sur téléphone et tablette, rien ne change. */
+const DESK_TABS = [["home", "Accueil", "home"], ["network", "Réseau", "users"], ["joyau", "Joyau", ""], ["messages", "Messages", "chat"], ["opps", "Opportunités", "brief"]];
+const JOIN_WHAT = { home: "Le fil d'actualité", network: "Le réseau", messages: "La messagerie", opps: "L'espace Opportunités" };
+function deskGo(k) { if (k !== "joyau" && !isMember()) { openSheet("join", { what: JOIN_WHAT[k] }); return; } go(k); }
+
+/* Barre du haut Force Chrétienne */
+function DeskBar() {
+  const u = useUnread();
+  const [qq, setQ] = useState("");
+  const search = e => { e.preventDefault(); if (!isMember()) { openSheet("join", { what: "Le réseau" }); return; } UI.net = "all"; UI.netq = qq; setQ(""); go("network"); };
+  return html`<header class="dk-bar"><div class="dk-in">
+    <button class="dk-brand" onClick=${() => deskGo("home")} aria-label="Accueil Force Chrétienne"><${Shield} s=${40} /><span class="brand-name">FORCE CHRÉTIENNE<small>RAYONNER ENSEMBLE</small></span></button>
+    <form class="search dk-search" onSubmit=${search}><${Icon} n="search" s=${18} c="#63666F" /><input id="dk-q" class="input" value=${qq} onInput=${e => setQ(e.target.value)} placeholder="Rechercher un membre, un métier, une église…" /></form>
+    <nav class="dk-nav" aria-label="Navigation principale">
+      ${DESK_TABS.map(([k, label, ic]) => html`<button key=${k} class=${(k === "joyau" ? "dk-joyau " : "") + (UI.tab === k ? "on" : "")} aria-current=${UI.tab === k ? "page" : null} onClick=${() => deskGo(k)}>
+        ${k === "joyau" ? html`<span class="jt"><${Bag} s=${22} /></span>` : html`<${Icon} n=${ic} s=${22} w=${UI.tab === k ? 2.3 : 1.9} />`}<span>${label}</span>${k === "messages" && u.msgs ? html`<span class="dot">${u.msgs}</span>` : ""}</button>`)}
+      ${isMember() && html`<button onClick=${() => push("notifs")}><${Icon} n="bell" s=${22} /><span>Notifications</span>${u.notifs ? html`<span class="dot">${u.notifs}</span>` : ""}</button>`}
+    </nav>
+    ${S.me ? html`<button class="dk-me" onClick=${() => isMember() ? push("profile", { id: uid() }) : openShop()} aria-label="Mon compte"><${Avatar} p=${S.me} size=${38} /><span>Moi</span></button>`
+      : html`<span class="row" style="gap:8px"><button class="btn btn-line btn-sm" onClick=${() => { S.guest = false; UI.start = "login"; rerender(); }}>Se connecter</button><button class="btn btn-gold btn-sm" onClick=${() => { S.guest = false; UI.start = "signup"; rerender(); }}>Rejoindre</button></span>`}
+  </div></header>`;
+}
+
+/* Colonne de gauche : ma carte et mes raccourcis */
+function DeskMe() {
+  const me = S.me;
+  const st = useData("dk-stats", async () => {
+    const [c, p] = await Promise.all([
+      sb.from("connections").select("id", { count: "exact", head: true }).eq("status", "accepted").or("requester.eq." + uid() + ",addressee.eq." + uid()),
+      sb.from("posts").select("id", { count: "exact", head: true }).eq("author", uid())
+    ]);
+    return { conns: c.count || 0, posts: p.count || 0 };
+  }).data || { conns: 0, posts: 0 };
+  const links = [["user", "Mon profil", () => push("profile", { id: uid() })], ["store", "Ma boutique Joyau", openShop], ["bell", "Notifications", () => push("notifs")], ["brief", "Mes opportunités", () => { UI.opp = "jobs"; go("opps"); }]];
+  if (isAdmin()) links.push(["shield", "Espace administrateur", () => push("admin")]);
+  return html`<div class="col" style="gap:14px">
+    <div class="dk-card dk-mecard">
+      <div class="cover" style="height:72px"></div>
+      <button class="col" style="align-items:center;gap:6px;border:0;background:none;padding:0 16px 16px;margin-top:-38px;position:relative;width:100%" onClick=${() => push("profile", { id: uid() })}>
+        <span style="border:4px solid #fff;border-radius:999px;display:inline-flex"><${Avatar} p=${me} size=${76} /></span>
+        <b style="font-size:16.5px;text-align:center">${fullName(me)}<${Verified} s=${15} /></b>
+        <span class="small muted center" style="line-height:1.4">${jobLine(me)}</span>
+        <span class="tiny muted center">${me.eglise}${me.ville ? " · " + me.ville : ""}</span>
+      </button>
+      <div class="row" style="border-top:1px solid var(--line);gap:0">
+        <button class="dk-num" onClick=${() => { UI.net = "mine"; go("network"); }}><b>${st.conns}</b><span>relations</span></button>
+        <button class="dk-num" style="border-left:1px solid var(--line)" onClick=${() => push("profile", { id: uid() })}><b>${st.posts}</b><span>publications</span></button>
+      </div>
+    </div>
+    <div class="dk-card" style="padding:6px 8px">${links.map(([ic, l, fn]) => html`<button key=${l} class="dk-link" onClick=${fn}><span class="ic"><${Icon} n=${ic} s=${18} c="#8E6A1C" /></span>${l}</button>`)}</div>
+    <p class="tiny muted" style="padding:0 6px;line-height:1.6">Force Chrétienne · Le réseau des professionnels chrétiens<br />© ${new Date().getFullYear()} · Réalisé par ZEMA Technologies</p>
+  </div>`;
+}
+
+/* Colonne de droite : suggestions, offres et Joyau */
+function DeskRail({ hide }) {
+  const conns = useData("conns", fetchConns);
+  const mem = useData("members", fetchMembers);
+  const jobs = useData("dk-jobs", () => q(sb.from("jobs").select("*").eq("status", "online").order("created_at", { ascending: false }).limit(3)));
+  const prods = useData("joyau-strip", () => q(sb.from("products").select("id,name,price,photo_url").eq("status", "online").order("created_at", { ascending: false }).limit(8)));
+  const sugg = (mem.data || []).filter(m => m.id !== uid() && connState(conns.data, m.id).st === "none").slice(0, 4);
+  return html`<div class="col" style="gap:14px">
+    ${hide !== "people" && sugg.length > 0 && html`<div class="dk-card"><div class="dk-h"><h3>Membres à découvrir</h3><button class="link" onClick=${() => { UI.net = "all"; go("network"); }}>Voir tout</button></div>
+      ${sugg.map(m => html`<div key=${m.id} class="row" style="padding:9px 0;align-items:flex-start">
+        <button style="border:0;background:none;padding:0" onClick=${() => push("profile", { id: m.id })}><${Avatar} p=${m} size=${44} /></button>
+        <span class="grow col" style="gap:6px;min-width:0"><button style="border:0;background:none;padding:0;text-align:left" onClick=${() => push("profile", { id: m.id })}><b class="small">${fullName(m)}</b><${Verified} s=${13} /><br /><span class="tiny muted">${jobLine(m)}</span></button>
+          <button class="btn btn-line btn-sm" style="height:32px;align-self:flex-start;font-size:13px" onClick=${() => connect(m.id)}><${Icon} n="plus" s=${15} w=${2.4} />Se connecter</button></span></div>`)}</div>`}
+    ${hide !== "jobs" && (jobs.data || []).length > 0 && html`<div class="dk-card"><div class="dk-h"><h3>Offres d'emploi</h3><button class="link" onClick=${() => { UI.opp = "jobs"; go("opps"); }}>Toutes</button></div>
+      ${jobs.data.map(j => html`<button key=${j.id} class="dk-job" onClick=${() => openSheet("job", { j })}><span class="logo-sq" style="width:40px;height:40px;background:var(--ink);font-size:14px">${initials(j.company)}</span><span class="grow" style="min-width:0"><b class="small">${j.title}</b><br /><span class="tiny muted">${j.company} · ${j.place}</span><br /><span class="pill pill-gold" style="margin-top:4px;height:20px;font-size:11px">${j.contract}</span></span></button>`)}</div>`}
+    ${(prods.data || []).length > 0 && html`<div class="dk-card j-scope"><div class="dk-h"><${JoyauLogo} slogan=${false} /><button class="link" onClick=${() => go("joyau")}>La boutique</button></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${prods.data.slice(0, 4).map(p => html`<button key=${p.id} class="pcard" style="padding:5px;gap:4px" onClick=${() => push("product", { id: p.id })}><span class="ph" style="height:96px"><img class="photo" src=${p.photo_url} alt=${p.name} loading="lazy" /></span><span class="nm" style="font-size:12.5px;min-height:0;-webkit-line-clamp:1">${p.name}</span><span class="pr" style="font-size:14px">${fmt(p.price)}</span></button>`)}</div></div>`}
+  </div>`;
+}
+
+/* Page Force Chrétienne sur ordinateur : 3 colonnes */
+function DeskPage({ tab }) {
+  if (tab === "messages") return html`<div class="dk-wrap"><${DeskMessages} /></div>`;
+  const center = tab === "home" ? html`<${HomeTab} />` : tab === "network" ? html`<${NetworkTab} />` : html`<${OppsTab} />`;
+  return html`<div class="dk-wrap dk-3">
+    <aside class="dk-side"><${DeskMe} /></aside>
+    <section class=${"dk-center" + (tab === "home" ? " dk-feed" : " dk-card")}>${tab !== "home" && html`<h1 class="dk-title">${tab === "network" ? "Mon réseau" : "Opportunités"}</h1>`}${center}</section>
+    <aside class="dk-side"><${DeskRail} hide=${tab === "network" ? "people" : tab === "opps" ? "jobs" : ""} /></aside>
+  </div>`;
+}
+
+/* Messagerie : liste à gauche, conversation à droite */
+function DeskMessages() {
+  return html`<div class="dk-card dk-msgs">
+    <div class="dk-msgs-list"><h1 class="dk-title">Messagerie</h1><${MessagesTab} /></div>
+    <div class="dk-msgs-chat">${UI.dkChat ? html`<${Chat} key=${UI.dkChat} id=${UI.dkChat} inline />` : html`<div class="empty" style="height:100%;justify-content:center"><span style="width:84px;height:84px;border-radius:26px;background:var(--gold-soft);display:flex;align-items:center;justify-content:center"><${Icon} n="chat" s=${40} c="#8E6A1C" /></span><b style="color:var(--ink);font-size:18px">Vos conversations</b><span class="small">Choisissez une conversation à gauche, ou écrivez à un membre.</span><button class="btn btn-ink btn-sm" onClick=${() => openSheet("newMsg")}>Nouveau message</button></div>`}</div>
+  </div>`;
+}
+
+/* Joyau : flèches des bannières et pied de page */
+function JoyauFooter() {
+  return html`<footer class="j-foot"><div class="j-foot-in">
+    <div class="col" style="gap:12px;max-width:320px"><span class="j-logo"><span class="sq"><${Bag} s=${28} /></span><span><b style="color:#fff">joyau</b><small style="color:var(--j-yellow)">ICI, ON VEND TOUT</small></span></span><span class="small" style="color:#C7D4F0;line-height:1.6">La boutique de Force Chrétienne : achetez auprès de vendeurs de confiance et commandez directement sur WhatsApp.</span></div>
+    <div class="col" style="gap:9px"><b>Acheter</b>${["Immobilier", "Gastronomie", "Mode", "Services"].map(c => html`<button key=${c} class="j-foot-l" onClick=${() => { UI.jcat = c; rerender(); try { window.scrollTo(0, 0); } catch (e) {} }}>${c === "Services" ? "Prestations de services" : c}</button>`)}</div>
+    <div class="col" style="gap:9px"><b>Vendre</b><button class="j-foot-l" onClick=${openShop}>Ouvrir ma boutique</button><button class="j-foot-l" onClick=${openShop}>Espace vendeur</button><span class="small" style="color:#C7D4F0">Gratuit et sans commission</span></div>
+    <div class="col" style="gap:9px"><b>Force Chrétienne</b>${JOYAU_MODE ? html`<a class="j-foot-l" href="/">Le réseau des professionnels chrétiens</a>` : html`<button class="j-foot-l" onClick=${() => deskGo("home")}>Le réseau des professionnels chrétiens</button>`}<button class="j-foot-l" onClick=${() => push("favs")}>Mes favoris</button></div>
+  </div><div class="j-foot-b">© ${new Date().getFullYear()} Joyau · Force Chrétienne · Paiement et livraison à convenir directement avec le vendeur.</div></footer>`;
 }
 
 /* ===== Profil, installation, administration, navigation ===== */
@@ -1686,7 +1797,7 @@ function Admin() {
   const [t, setT] = useState("members");
   const stats = useData("admin-stats", () => q(sb.rpc("admin_stats")));
   const st = stats.data || {};
-  return html`<div class="overlay"><${OvHead} title="Espace administrateur" />
+  return html`<div class="overlay wide"><${OvHead} title="Espace administrateur" />
     <div class="ov-body col" style="gap:14px">
       <div class="row" style="gap:8px"><div class="stat"><b>${st.members || 0}</b><span>membres</span></div><div class="stat"><b>${st.pending || 0}</b><span>adhésions</span></div><div class="stat"><b>${st.jobs_pending || 0}</b><span>offres à valider</span></div></div>
       <div class="row" style="gap:8px"><div class="stat"><b>${st.shops || 0}</b><span>boutiques</span></div><div class="stat"><b>${st.shops_pending || 0}</b><span>boutiques à valider</span></div><div class="stat"><b>${st.products || 0}</b><span>annonces Joyau</span></div></div>
@@ -1833,6 +1944,8 @@ function SheetView({ s }) {
 function App() {
   const [, setTick] = useState(0);
   useEffect(() => { rerender = () => setTick(t => t + 1); boot(); }, []);
+  useEffect(() => { if (!DESK_MQ) return; const f = () => rerender(); try { DESK_MQ.addEventListener("change", f); } catch (e) { DESK_MQ.addListener(f); } }, []);
+  const desk = isDesk();
   useEffect(() => {
     const onKey = e => { if (e.key === "Escape") { if (UI.sheet) closeSheet(); else if (UI.stack.length) back(); } };
     addEventListener("keydown", onKey); return () => removeEventListener("keydown", onKey);
@@ -1848,7 +1961,11 @@ function App() {
   else if (isMember() || S.guest || isSeller()) {
     if (!isMember() && UI.tab !== "joyau") UI.tab = "joyau";
     const tab = UI.tab;
-    screen = html`<div>
+    if (desk) screen = html`<div class="dk">
+      <${DeskBar} />
+      <main>${tab === "joyau" ? html`<${JoyauTab} />` : html`<${DeskPage} tab=${tab} />`}</main>
+    </div>`;
+    else screen = html`<div>
       ${tab !== "joyau" && html`<${TopBar} />`}
       <main>${tab === "home" ? html`<${HomeTab} />` : tab === "network" ? html`<${NetworkTab} />` : tab === "messages" ? html`<${MessagesTab} />` : tab === "opps" ? html`<${OppsTab} />` : html`<${JoyauTab} />`}</main>
       <${Nav} />
@@ -1858,8 +1975,9 @@ function App() {
   else if (S.me && S.me.status === "refused") screen = html`<${ProfileSetup} redo />`;
   else if (S.me && S.me.status === "pending") screen = html`<${Pending} />`;
   else screen = html`<${Welcome} />`;
-  return html`<div class="shell">
+  return html`<div class=${desk ? "shell desk" : "shell"}>
     ${screen}
+    ${desk && S.booted && top && html`<div class="ov-bg" onClick=${back}></div>`}
     ${S.booted && top && html`<${OverlayView} key=${UI.stack.length + top.type} o=${top} />`}
     ${UI.sheet && html`<${SheetView} s=${UI.sheet} />`}
     ${UI.toast && html`<div class="toast" role="status">${UI.toast}</div>`}

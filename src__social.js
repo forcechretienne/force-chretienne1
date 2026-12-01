@@ -81,9 +81,9 @@ function HomeTab() {
     ${!UI.pushHidden && html`<div style="margin-top:12px;position:relative"><${PushCard} compact onDone=${() => { UI.pushHidden = true; }} /></div>`}
     ${posts.loading && !list.length && html`<${Loading} />`}
     ${list.slice(0, 2).map(p => html`<${PostCard} key=${p.id} p=${p} />`)}
-    ${strip}
+    ${!isDesk() && strip}
     ${list.slice(2, 4).map(p => html`<${PostCard} key=${p.id} p=${p} />`)}
-    ${jobBlock}
+    ${!isDesk() && jobBlock}
     ${list.slice(4).map(p => html`<${PostCard} key=${p.id} p=${p} />`)}
     ${!posts.loading && !list.length && html`<${Empty} icon="star" title="Soyez le premier à publier" text="Présentez-vous, partagez un témoignage ou une opportunité : le fil de Force Chrétienne commence avec vous." />`}
     ${list.length > 0 && html`<p class="center tiny muted" style="padding:24px 0">Vous êtes à jour. Que Dieu bénisse votre journée, ${S.me.prenoms.split(" ")[0]} !</p>`}
@@ -133,7 +133,7 @@ async function removeConn(c) { try { await q(sb.from("connections").delete().eq(
 
 function NetworkTab() {
   const [mode, setMode] = useState(UI.net || "mine");
-  const [qq, setQ] = useState("");
+  const [qq, setQ] = useState(() => { const v = UI.netq || ""; UI.netq = ""; return v; });
   const conns = useData("conns", fetchConns);
   const mem = useData("members", fetchMembers);
   const setM = v => { UI.net = v; setMode(v); };
@@ -220,6 +220,7 @@ function Profile({ id }) {
 const MSG_SEL = "*, s:profiles!messages_sender_fkey(" + PROFILE_COLS + "), r:profiles!messages_recipient_fkey(" + PROFILE_COLS + ")";
 function openChat(id) {
   if (!isMember()) { openSheet("join", { what: "La messagerie" }); return; }
+  if (isDesk()) { UI.dkChat = id; go("messages"); return; }
   push("chat", { id });
 }
 function MessagesTab() {
@@ -240,7 +241,7 @@ function MessagesTab() {
     </div>
     <div style="margin-top:6px">
       ${msgs.loading && !msgs.data && html`<${Loading} />`}
-      ${list.map(c => html`<button key=${c.other.id} class="list-row" style="width:100%;border-left:0;border-right:0;border-top:0;background:none;text-align:left" onClick=${() => push("chat", { id: c.other.id })}>
+      ${list.map(c => html`<button key=${c.other.id} class="list-row" style="width:100%;border-left:0;border-right:0;border-top:0;background:none;text-align:left" onClick=${() => { if (isDesk()) { UI.dkChat = c.other.id; rerender(); } else push("chat", { id: c.other.id }); }}>
         <${Avatar} p=${c.other} size=${52} />
         <span class="grow" style="min-width:0"><span class="row" style="justify-content:space-between"><b>${fullName(c.other)}</b><span class="tiny muted">${ago(c.last.created_at)}</span></span>
           <span class="row" style="justify-content:space-between"><span class="small" style=${"white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" + (c.unread ? "font-weight:700;color:var(--ink)" : "color:var(--muted)")}>${c.last.sender === uid() ? "Vous : " : ""}${c.last.text}</span>${c.unread ? html`<span class="badge" style="position:static;flex:none">${c.unread}</span>` : ""}</span></span>
@@ -249,7 +250,7 @@ function MessagesTab() {
     </div>
   </div>`;
 }
-function Chat({ id }) {
+function Chat({ id, inline }) {
   const other = useData("profile:" + id, () => q(sb.from("profiles").select(PROFILE_COLS).eq("id", id).maybeSingle()));
   const msgs = useData("thread:" + id, () => q(sb.from("messages").select("*").or("and(sender.eq." + uid() + ",recipient.eq." + id + "),and(sender.eq." + id + ",recipient.eq." + uid() + ")").order("created_at").limit(500)));
   const [t, setT] = useState(""); const [busy, setBusy] = useState(false);
@@ -266,8 +267,8 @@ function Chat({ id }) {
     try { await q(sb.from("messages").insert({ sender: uid(), recipient: id, text: t.trim() })); setT(""); refresh(); } catch (x) { fail(x); }
     setBusy(false);
   };
-  return html`<div class="overlay">
-    <div class="ov-head"><button class="icon-btn" onClick=${back} aria-label="Retour"><${Icon} n="back" /></button>
+  return html`<div class=${inline ? "dk-chat" : "overlay"}>
+    <div class="ov-head">${!inline && html`<button class="icon-btn" onClick=${back} aria-label="Retour"><${Icon} n="back" /></button>`}
       <button class="row grow" style="border:0;background:none;padding:0;text-align:left;min-width:0" onClick=${() => push("profile", { id })}><${Avatar} p=${m} size=${40} /><span style="min-width:0"><b style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${m ? fullName(m) : "…"}</b><span class="tiny muted">${jobLine(m)}</span></span></button></div>
     <div class="thread">
       <span class="pill pill-grey" style="align-self:center">Conversation entre membres vérifiés</span>

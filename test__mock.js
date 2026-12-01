@@ -24,6 +24,7 @@
     notifications: [{ id: "n1", user_id: ME, kind: "admin", text: "Bienvenue !", read: false, created_at: now, link: "" }],
     post_likes: []
   };
+  if (window.MOCK_EXTRA) window.MOCK_EXTRA(T, P, ME, me, now);
   window.MOCK_LOG = [];
   function builder(table) {
     const st = { table, filters: [], single: false, op: "select", payload: null, head: false };
@@ -55,7 +56,7 @@
   const session = (me || mode === "noprofile") ? { user: { id: ME, email: "direction@zematechnologies.com" } } : null;
   window.supabase = { createClient: () => ({
     from: builder,
-    rpc: async (fn) => ({ data: fn === "admin_stats" ? { members: 3, pending: 1, jobs_pending: 0, products: 1, shops: 1, shops_pending: 1, sellers: 2, reports: 1 } : null, error: null }),
+    rpc: async (fn) => ({ data: fn === "admin_stats" ? (window.MOCK_STATS || { members: 3, pending: 1, jobs_pending: 0, products: 1, shops: 1, shops_pending: 1, sellers: 2, reports: 1 }) : null, error: null }),
     auth: {
       getSession: async () => ({ data: { session } }),
       onAuthStateChange: cb => { listeners.push(cb); return { data: { subscription: { unsubscribe() {} } } }; },

@@ -140,7 +140,7 @@ function Admin() {
   const [t, setT] = useState("members");
   const stats = useData("admin-stats", () => q(sb.rpc("admin_stats")));
   const st = stats.data || {};
-  return html`<div class="overlay"><${OvHead} title="Espace administrateur" />
+  return html`<div class="overlay wide"><${OvHead} title="Espace administrateur" />
     <div class="ov-body col" style="gap:14px">
       <div class="row" style="gap:8px"><div class="stat"><b>${st.members || 0}</b><span>membres</span></div><div class="stat"><b>${st.pending || 0}</b><span>adhésions</span></div><div class="stat"><b>${st.jobs_pending || 0}</b><span>offres à valider</span></div></div>
       <div class="row" style="gap:8px"><div class="stat"><b>${st.shops || 0}</b><span>boutiques</span></div><div class="stat"><b>${st.shops_pending || 0}</b><span>boutiques à valider</span></div><div class="stat"><b>${st.products || 0}</b><span>annonces Joyau</span></div></div>
@@ -287,6 +287,8 @@ function SheetView({ s }) {
 function App() {
   const [, setTick] = useState(0);
   useEffect(() => { rerender = () => setTick(t => t + 1); boot(); }, []);
+  useEffect(() => { if (!DESK_MQ) return; const f = () => rerender(); try { DESK_MQ.addEventListener("change", f); } catch (e) { DESK_MQ.addListener(f); } }, []);
+  const desk = isDesk();
   useEffect(() => {
     const onKey = e => { if (e.key === "Escape") { if (UI.sheet) closeSheet(); else if (UI.stack.length) back(); } };
     addEventListener("keydown", onKey); return () => removeEventListener("keydown", onKey);
@@ -302,7 +304,11 @@ function App() {
   else if (isMember() || S.guest || isSeller()) {
     if (!isMember() && UI.tab !== "joyau") UI.tab = "joyau";
     const tab = UI.tab;
-    screen = html`<div>
+    if (desk) screen = html`<div class="dk">
+      <${DeskBar} />
+      <main>${tab === "joyau" ? html`<${JoyauTab} />` : html`<${DeskPage} tab=${tab} />`}</main>
+    </div>`;
+    else screen = html`<div>
       ${tab !== "joyau" && html`<${TopBar} />`}
       <main>${tab === "home" ? html`<${HomeTab} />` : tab === "network" ? html`<${NetworkTab} />` : tab === "messages" ? html`<${MessagesTab} />` : tab === "opps" ? html`<${OppsTab} />` : html`<${JoyauTab} />`}</main>
       <${Nav} />
@@ -312,8 +318,9 @@ function App() {
   else if (S.me && S.me.status === "refused") screen = html`<${ProfileSetup} redo />`;
   else if (S.me && S.me.status === "pending") screen = html`<${Pending} />`;
   else screen = html`<${Welcome} />`;
-  return html`<div class="shell">
+  return html`<div class=${desk ? "shell desk" : "shell"}>
     ${screen}
+    ${desk && S.booted && top && html`<div class="ov-bg" onClick=${back}></div>`}
     ${S.booted && top && html`<${OverlayView} key=${UI.stack.length + top.type} o=${top} />`}
     ${UI.sheet && html`<${SheetView} s=${UI.sheet} />`}
     ${UI.toast && html`<div class="toast" role="status">${UI.toast}</div>`}
