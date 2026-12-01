@@ -271,6 +271,15 @@ textarea.input { height: auto; min-height: 110px; padding: 12px 14px; resize: ve
 .sv-gal button.on { border-color: var(--j-blue); }
 .sv-gal img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .sv-info { display: grid; gap: 8px; }
+.sv-vis { position: relative; width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; overflow: hidden; text-align: center; container-type: size; }
+.sv-vis .ring { position: absolute; right: -34%; top: -40%; width: 90%; aspect-ratio: 1; border-radius: 999px; border: 18px solid; opacity: .9; }
+.sv-vis .tile { position: relative; width: 58px; height: 58px; border-radius: 18px; display: flex; align-items: center; justify-content: center; transform: rotate(-6deg); box-shadow: 0 10px 22px rgba(11,27,63,0.28); }
+.sv-vis b { position: relative; font-family: var(--f-head); font-size: 13px; line-height: 1.2; padding: 0 10px; }
+.sv-vis.big { gap: 18px; }
+.sv-vis.big .tile { width: 110px; height: 110px; border-radius: 30px; }
+.sv-vis.big b { font-size: 24px; }
+.sv-vis.big .ring { border-width: 40px; }
+@container (max-width: 100px) { .sv-vis b, .sv-vis .ring { display: none; } .sv-vis .tile { width: 62%; height: 62%; border-radius: 12px; } .sv-vis .tile svg { width: 60%; height: 60%; } }
 .sv-cta { flex-wrap: wrap; }
 .sv-cta .grow { flex: 1 1 200px; }
 .sv-cta .btn { flex: 1 1 100%; }

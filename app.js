@@ -657,12 +657,12 @@ function PostCard({ p }) {
 
 function HomeTab() {
   const posts = useData("posts", () => q(sb.from("posts").select(POST_SEL).order("created_at", { ascending: false }).limit(40)));
-  const prods = useData("joyau-strip", () => q(sb.from("products").select("id,name,price,photo_url,kind,price_mode").eq("status", "online").order("created_at", { ascending: false }).limit(8)));
+  const prods = useData("joyau-strip", () => q(sb.from("products").select("id,name,price,photo_url,kind,price_mode,cat").eq("status", "online").order("created_at", { ascending: false }).limit(8)));
   const job = useData("home-job", () => q(sb.from("jobs").select("*").eq("status", "online").order("created_at", { ascending: false }).limit(1)));
   const list = posts.data || [];
   const strip = html`${(prods.data || []).length > 0 && html`<section style="padding:16px 16px 18px;border-bottom:8px solid var(--soft);margin:0 -16px" class="j-scope">
       <div class="row" style="justify-content:space-between;margin-bottom:12px"><${JoyauLogo} slogan=${false} /><button class="link" onClick=${() => go("joyau")}>Voir la boutique</button></div>
-      <div class="hscroll">${prods.data.map(p => html`<button key=${p.id} class="pcard" style="width:150px;flex:none" onClick=${() => push("product", { id: p.id })}><span class="ph" style="height:104px"><img class="photo" src=${p.photo_url} alt=${p.name} loading="lazy" /></span><span class="nm">${p.name}</span><span class="pr">${priceLabel(p)}</span></button>`)}</div>
+      <div class="hscroll">${prods.data.map(p => html`<button key=${p.id} class="pcard" style="width:150px;flex:none" onClick=${() => push("product", { id: p.id })}><span class="ph" style="height:104px">${p.photo_url ? html`<img class="photo" src=${p.photo_url} alt=${p.name} loading="lazy" />` : html`<${ServiceVisual} p=${p} />`}</span><span class="nm">${p.name}</span><span class="pr">${priceLabel(p)}</span></button>`)}</div>
     </section>`}`;
   const jobBlock = html`${job.data && job.data[0] && html`<section style="padding:16px;border-bottom:8px solid var(--soft);margin:0 -16px">
       <div class="row" style="justify-content:space-between;margin-bottom:10px"><b class="kind-tag">Offre d'emploi validée</b><button class="link" onClick=${() => { UI.opp = "jobs"; go("opps"); }}>Toutes les offres</button></div>
@@ -1294,12 +1294,22 @@ function Slider({ slides, sponso }) {
   </div>`;
 }
 
+/* Visuel d'un service (sans photo) : couleurs Joyau, icône et nom du métier */
+const SV_COLORS = [["#1D4ED8", "#2563EB", "#FFC93C", "#fff"], ["#D62839", "#E8475A", "#FFC93C", "#fff"], ["#0B1B3F", "#1D4ED8", "#FFC93C", "#fff"], ["#FFC93C", "#FFD96B", "#1D4ED8", "#0B1B3F"]];
+function ServiceVisual({ p, big }) {
+  const i = Math.max(0, SERVICE_CATS.indexOf(p.cat)); const [bg, ring, tile, fg] = SV_COLORS[i % SV_COLORS.length];
+  return html`<span class=${"sv-vis" + (big ? " big" : "")} style=${"background:" + bg + ";color:" + fg}>
+    <span class="ring" style=${"border-color:" + ring}></span>
+    <span class="tile" style=${"background:" + tile}><${Icon} n="wrench" s=${big ? 54 : 30} c=${tile === "#FFC93C" ? "#0B1B3F" : "#fff"} /></span>
+    <b>${p.cat}</b>
+  </span>`;
+}
 function ProductCard({ p }) {
   const fav = getFavs().includes(p.id);
   const shop = p.shops || {};
   return html`<div style="position:relative">
     <button class="pcard" style="width:100%" onClick=${() => push("product", { id: p.id })}>
-      <span class="ph"><img class="photo" src=${p.photo_url} alt=${p.name} loading="lazy" /><span class="cat">${p.cat === "Services" ? "Service" : p.cat}</span></span>
+      <span class="ph">${p.photo_url ? html`<img class="photo" src=${p.photo_url} alt=${p.name} loading="lazy" />` : html`<${ServiceVisual} p=${p} />`}${p.photo_url && html`<span class="cat">${p.cat === "Services" ? "Service" : p.cat}</span>`}</span>
       <span class="nm">${p.name}</span><span class="sl">${shop.name || ""}${p.kind === "service" ? (p.zone || shop.zone ? " · " + (p.zone || shop.zone) : "") : shop.city ? " · " + shop.city : ""}</span><span class="pr">${priceLabel(p)}</span>
     </button>
     <button class="fav" aria-label=${fav ? "Retirer des favoris" : "Ajouter aux favoris"} aria-pressed=${fav} onClick=${() => toggleFav(p.id)}><${Icon} n="heart" s=${17} c=${fav ? "#D62839" : "#0B1B3F"} fill=${fav ? "#D62839" : "none"} /></button>
@@ -1383,7 +1393,7 @@ function JoyauTab() {
         ${shops.length > 0 && html`<div class="section-title"><h2>Boutiques</h2></div>
         <div class="hscroll">${shops.map((s, k) => html`<button key=${s.shop.id} class="card col" style="width:210px;flex:none;text-align:left;background:var(--j-soft);border:0;gap:10px" onClick=${() => push("seller", { id: s.shop.id })}>
           <span class="row"><span class="logo-sq" style=${"width:42px;height:42px;background:" + ["#1D4ED8", "#D62839", "#0B1B3F", "#1F3FC4", "#2563EB"][k % 5]}>${initials(s.shop.name)}</span><span class="grow" style="min-width:0"><b style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${s.shop.name}</b><span class="tiny" style="color:var(--j-muted)">${s.shop.city}</span></span></span>
-          <span class="row" style="gap:6px">${s.items.map(it => html`<span key=${it.id} style="flex:1;height:64px;border-radius:12px;background:#fff;overflow:hidden"><img src=${it.photo_url} alt="" style="width:100%;height:100%;object-fit:cover" loading="lazy" /></span>`)}</span>
+          <span class="row" style="gap:6px">${s.items.map(it => html`<span key=${it.id} style="flex:1;height:64px;border-radius:12px;background:#fff;overflow:hidden">${it.photo_url ? html`<img src=${it.photo_url} alt="" style="width:100%;height:100%;object-fit:cover" loading="lazy" />` : html`<${ServiceVisual} p=${it} />`}</span>`)}</span>
         </button>`)}</div>`}
         <div style="margin-top:26px;background:#1D4ED8;color:#fff;border-radius:24px;padding:24px 20px;position:relative;overflow:hidden" class="col j-cta">
           <span style="position:absolute;right:-60px;top:-90px;width:220px;height:220px;border-radius:999px;border:36px solid #2563EB"></span>
@@ -1504,7 +1514,7 @@ function Shop({ kind }) {
       <button class="btn btn-line btn-block" onClick=${() => shareLink(s.name, (k === "services" ? "Mes services : " : "Découvrez ma boutique ") + s.name + " sur Joyau", location.origin + "/joyau?s=" + s.id)}><${Icon} n="share" s=${18} />${T.share}</button>
       <div class="section-title" style="margin:6px 0 0"><h2 style="font-size:18px">${k === "services" ? "Mes services" : "Mes annonces"}</h2></div>
       ${list.map(p => html`<div key=${p.id} class="card row" style="border-color:var(--j-line);align-items:flex-start">
-        <span style="width:68px;height:68px;border-radius:14px;background:var(--j-soft);flex:none;overflow:hidden"><img src=${p.photo_url} alt="" style="width:100%;height:100%;object-fit:cover" loading="lazy" /></span>
+        <span style="width:68px;height:68px;border-radius:14px;background:var(--j-soft);flex:none;overflow:hidden;display:flex">${p.photo_url ? html`<img src=${p.photo_url} alt="" style="width:100%;height:100%;object-fit:cover" loading="lazy" />` : html`<${ServiceVisual} p=${p} />`}</span>
         <span class="grow col" style="gap:4px;min-width:0"><b style="font-size:14.5px;line-height:1.3">${p.name}</b><span class="small" style="color:var(--j-muted)">${priceLabel(p)} · ${p.views} vues · ${p.clicks} ${k === "services" ? "demandes" : "commandes"}</span>
           <span class="row" style="gap:8px;margin-top:4px;flex-wrap:wrap"><span class=${"pill " + (p.status === "online" ? "pill-ok" : "pill-grey")}>${p.status === "online" ? "En ligne" : p.status === "hidden_admin" ? "Masqué par l'admin" : "Masqué"}</span>
             ${p.status !== "hidden_admin" && html`<button class="link" style="font-size:13px" onClick=${() => toggle(p)}>${p.status === "online" ? "Masquer" : "Remettre en ligne"}</button>`}
@@ -1577,20 +1587,16 @@ function ShopForm({ edit, kind }) {
 function ServiceForm({ shop, edit }) {
   const e0 = edit || {};
   const [f, setF] = useState({ name: e0.name || "", cat: e0.cat || shop.metier || SERVICE_CATS[0], mode: e0.price_mode || "des", price: e0.price ? String(e0.price) : "", zone: e0.zone || shop.zone || "", delai: e0.delai || "", description: e0.description || "" });
-  const [main, setMain] = useState(null); const [prev, setPrev] = useState(e0.photo_url || "");
-  const [extra, setExtra] = useState((e0.photos || []).map(u => ({ url: u })));
   const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
   const set = k => e => setF(Object.assign({}, f, { [k]: e.target.value }));
   const submit = async () => {
     const price = f.mode === "devis" ? 0 : parseInt(String(f.price).replace(/\D/g, ""), 10);
-    if (!f.name.trim() || (!main && !prev)) { setErr("Ajoutez une photo et le nom du service."); return; }
+    if (!f.name.trim()) { setErr("Indiquez le nom du service."); return; }
     if (f.mode !== "devis" && !(price > 0)) { setErr("Indiquez un tarif, ou choisissez « Sur devis »."); return; }
     setBusy(true);
     try {
-      const photo_url = main ? publicUrl("products", await uploadFile("products", main, "service")) : e0.photo_url;
-      const photos = [];
-      for (const x of extra) photos.push(x.blob ? publicUrl("products", await uploadFile("products", x.blob, "realisation")) : x.url);
-      const row = { name: f.name.trim(), cat: f.cat, price, price_mode: f.mode, zone: f.zone.trim(), delai: f.delai.trim(), description: f.description.trim(), photo_url, photos };
+      const row = { name: f.name.trim(), cat: f.cat, price, price_mode: f.mode, zone: f.zone.trim(), delai: f.delai.trim(), description: f.description.trim() };
+      if (!edit) row.photo_url = "";
       if (edit) await q(sb.from("products").update(row).eq("id", edit.id));
       else await q(sb.from("products").insert(Object.assign({ shop_id: shop.id, owner: uid() }, row)));
       back(); refresh(); toast(edit ? "Service mis à jour." : shop.status && shop.status !== "active" ? "Service enregistré : il sera visible dès la validation de votre espace." : "Service en ligne sur Joyau.");
@@ -1599,10 +1605,6 @@ function ServiceForm({ shop, edit }) {
   };
   return html`<div class="overlay j-scope"><${OvHead} title=${edit ? "Modifier le service" : "Nouveau service"} />
     <div class="ov-body col" style="gap:14px">
-      <${Field} label="Photo principale" req><${Upload} id="sv-photo" icon="photo" label="Ajouter une photo" sub="Vous au travail, ou votre meilleure réalisation" preview=${prev} max=${1200} onFile=${(b, u) => { setMain(b); setPrev(u); }} /><//>
-      <${Field} label="Photos de réalisations" hint="Jusqu'à 4 photos : chantiers, avant / après, modèles réalisés…">
-        <div class="sv-thumbs">${extra.map((x, i) => html`<span key=${i} class="sv-thumb"><img src=${x.blob ? x.prev : x.url} alt=${"Réalisation " + (i + 1)} /><button type="button" aria-label="Retirer cette photo" onClick=${() => setExtra(extra.filter((_, j) => j !== i))}><${Icon} n="close" s=${14} /></button></span>`)}
-        ${extra.length < 4 && html`<${Upload} key=${"up" + extra.length} id=${"sv-extra-" + extra.length} icon="plus" label="Ajouter une réalisation" sub=${extra.length + " / 4"} max=${1200} onFile=${(b, u) => setExtra(extra.concat([{ blob: b, prev: u }]))} />`}</div><//>
       <${Field} label="Nom du service" req><input id="sv-name" class="input" value=${f.name} onInput=${set("name")} placeholder="Ex. Installation et réparation de plomberie" /><//>
       <${Field} label="Métier"><select id="sv-cat" class="input" value=${f.cat} onChange=${set("cat")}>${SERVICE_CATS.map(c => html`<option key=${c} value=${c}>${c}</option>`)}</select><//>
       <${Field} label="Tarif" req>
@@ -1656,7 +1658,7 @@ function ServiceView({ p }) {
   };
   return html`<div class="overlay j-scope wide">
     <${OvHead} title=${shop.name || "Joyau"} right=${html`<button class="icon-btn" style="background:var(--j-soft)" aria-label="Partager ce service" onClick=${() => shareLink(p.name, p.name + " sur Joyau", location.origin + "/joyau?p=" + p.id)}><${Icon} n="share" s=${19} c="#0B1B3F" /></button><button class="icon-btn" style="background:var(--j-soft)" aria-label=${fav ? "Retirer des favoris" : "Ajouter aux favoris"} onClick=${() => toggleFav(p.id)}><${Icon} n="heart" s=${20} c=${fav ? "#D62839" : "#0B1B3F"} fill=${fav ? "#D62839" : "none"} /></button>`} />
-    <div class="prod-grid"><div class="prod-ph-wrap"><div class="prod-ph" style="aspect-ratio:4/3;max-height:420px;width:100%;background:var(--j-soft);overflow:hidden;position:relative"><img src=${pics[ph] || p.photo_url} alt=${p.name} style="width:100%;height:100%;object-fit:cover;display:block" /></div>
+    <div class="prod-grid"><div class="prod-ph-wrap"><div class="prod-ph" style="aspect-ratio:4/3;max-height:420px;width:100%;background:var(--j-soft);overflow:hidden;position:relative">${pics.length ? html`<img src=${pics[ph] || p.photo_url} alt=${p.name} style="width:100%;height:100%;object-fit:cover;display:block" />` : html`<${ServiceVisual} p=${p} big />`}</div>
       ${pics.length > 1 && html`<div class="sv-gal">${pics.map((u, i) => html`<button key=${i} class=${i === ph ? "on" : ""} aria-label=${"Photo " + (i + 1)} onClick=${() => setPh(i)}><img src=${u} alt="" /></button>`)}</div>`}</div>
     <div class="ov-body col" style="gap:16px">
       ${p.owner === uid() && shop.status && shop.status !== "active" && html`<div class="demo-note" style="background:var(--warn-soft);color:var(--warn)">Votre espace prestataire est en attente de validation : ce service sera visible dès qu'il sera validé.</div>`}
@@ -1778,7 +1780,7 @@ function DeskRail({ hide }) {
   const conns = useData("conns", fetchConns);
   const mem = useData("members", fetchMembers);
   const jobs = useData("dk-jobs", () => q(sb.from("jobs").select("*").eq("status", "online").order("created_at", { ascending: false }).limit(3)));
-  const prods = useData("joyau-strip", () => q(sb.from("products").select("id,name,price,photo_url,kind,price_mode").eq("status", "online").order("created_at", { ascending: false }).limit(8)));
+  const prods = useData("joyau-strip", () => q(sb.from("products").select("id,name,price,photo_url,kind,price_mode,cat").eq("status", "online").order("created_at", { ascending: false }).limit(8)));
   const sugg = (mem.data || []).filter(m => m.id !== uid() && connState(conns.data, m.id).st === "none").slice(0, 4);
   return html`<div class="col" style="gap:14px">
     ${hide !== "people" && sugg.length > 0 && html`<div class="dk-card"><div class="dk-h"><h3>Membres à découvrir</h3><button class="link" onClick=${() => { UI.net = "all"; go("network"); }}>Voir tout</button></div>
@@ -1789,7 +1791,7 @@ function DeskRail({ hide }) {
     ${hide !== "jobs" && (jobs.data || []).length > 0 && html`<div class="dk-card"><div class="dk-h"><h3>Offres d'emploi</h3><button class="link" onClick=${() => { UI.opp = "jobs"; go("opps"); }}>Toutes</button></div>
       ${jobs.data.map(j => html`<button key=${j.id} class="dk-job" onClick=${() => openSheet("job", { j })}><span class="logo-sq" style="width:40px;height:40px;background:var(--ink);font-size:14px">${initials(j.company)}</span><span class="grow" style="min-width:0"><b class="small">${j.title}</b><br /><span class="tiny muted">${j.company} · ${j.place}</span><br /><span class="pill pill-gold" style="margin-top:4px;height:20px;font-size:11px">${j.contract}</span></span></button>`)}</div>`}
     ${(prods.data || []).length > 0 && html`<div class="dk-card j-scope"><div class="dk-h"><${JoyauLogo} slogan=${false} /><button class="link" onClick=${() => go("joyau")}>La boutique</button></div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${prods.data.slice(0, 4).map(p => html`<button key=${p.id} class="pcard" style="padding:5px;gap:4px" onClick=${() => push("product", { id: p.id })}><span class="ph" style="height:96px"><img class="photo" src=${p.photo_url} alt=${p.name} loading="lazy" /></span><span class="nm" style="font-size:12.5px;min-height:0;-webkit-line-clamp:1">${p.name}</span><span class="pr" style="font-size:14px">${priceLabel(p)}</span></button>`)}</div></div>`}
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${prods.data.slice(0, 4).map(p => html`<button key=${p.id} class="pcard" style="padding:5px;gap:4px" onClick=${() => push("product", { id: p.id })}><span class="ph" style="height:96px">${p.photo_url ? html`<img class="photo" src=${p.photo_url} alt=${p.name} loading="lazy" />` : html`<${ServiceVisual} p=${p} />`}</span><span class="nm" style="font-size:12.5px;min-height:0;-webkit-line-clamp:1">${p.name}</span><span class="pr" style="font-size:14px">${priceLabel(p)}</span></button>`)}</div></div>`}
   </div>`;
 }
 
@@ -2010,7 +2012,7 @@ function AdminJoyau() {
   const p = useData("admin-products", () => q(sb.from("products").select("*, shops(name)").order("created_at", { ascending: false }).limit(300)));
   const toggle = async x => { try { await q(sb.from("products").update({ status: x.status === "hidden_admin" ? "online" : "hidden_admin" }).eq("id", x.id)); refresh(); } catch (e) { fail(e); } };
   return html`<div class="col"><p class="small muted">Masquez une annonce qui ne respecte pas la charte. Le vendeur ne pourra pas la remettre en ligne lui-même.</p>
-    ${(p.data || []).map(x => html`<div key=${x.id} class="list-row"><span style="width:46px;height:46px;border-radius:12px;background:var(--j-soft);overflow:hidden;flex:none"><img src=${x.photo_url} alt="" style="width:100%;height:100%;object-fit:cover" loading="lazy" /></span><span class="grow" style="min-width:0"><b class="small" style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${x.name}</b><span class="tiny muted">${x.shops ? x.shops.name : ""} · ${fmt(x.price)}${x.status !== "online" ? " · masquée" : ""}</span></span>
+    ${(p.data || []).map(x => html`<div key=${x.id} class="list-row"><span style="width:46px;height:46px;border-radius:12px;background:var(--j-soft);overflow:hidden;flex:none;display:flex">${x.photo_url ? html`<img src=${x.photo_url} alt="" style="width:100%;height:100%;object-fit:cover" loading="lazy" />` : html`<${ServiceVisual} p=${x} />`}</span><span class="grow" style="min-width:0"><b class="small" style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${x.name}</b><span class="tiny muted">${x.shops ? x.shops.name : ""} · ${fmt(x.price)}${x.status !== "online" ? " · masquée" : ""}</span></span>
       <button class=${"btn btn-sm " + (x.status === "hidden_admin" ? "btn-ghost" : "btn-line")} onClick=${() => toggle(x)}>${x.status === "hidden_admin" ? "Rétablir" : "Masquer"}</button></div>`)}
     ${!p.loading && !(p.data || []).length && html`<${Empty} icon="store" title="Aucune annonce pour l'instant" />`}</div>`;
 }

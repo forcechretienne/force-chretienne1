@@ -58,7 +58,7 @@ function DeskRail({ hide }) {
   const conns = useData("conns", fetchConns);
   const mem = useData("members", fetchMembers);
   const jobs = useData("dk-jobs", () => q(sb.from("jobs").select("*").eq("status", "online").order("created_at", { ascending: false }).limit(3)));
-  const prods = useData("joyau-strip", () => q(sb.from("products").select("id,name,price,photo_url,kind,price_mode").eq("status", "online").order("created_at", { ascending: false }).limit(8)));
+  const prods = useData("joyau-strip", () => q(sb.from("products").select("id,name,price,photo_url,kind,price_mode,cat").eq("status", "online").order("created_at", { ascending: false }).limit(8)));
   const sugg = (mem.data || []).filter(m => m.id !== uid() && connState(conns.data, m.id).st === "none").slice(0, 4);
   return html`<div class="col" style="gap:14px">
     ${hide !== "people" && sugg.length > 0 && html`<div class="dk-card"><div class="dk-h"><h3>Membres à découvrir</h3><button class="link" onClick=${() => { UI.net = "all"; go("network"); }}>Voir tout</button></div>
@@ -69,7 +69,7 @@ function DeskRail({ hide }) {
     ${hide !== "jobs" && (jobs.data || []).length > 0 && html`<div class="dk-card"><div class="dk-h"><h3>Offres d'emploi</h3><button class="link" onClick=${() => { UI.opp = "jobs"; go("opps"); }}>Toutes</button></div>
       ${jobs.data.map(j => html`<button key=${j.id} class="dk-job" onClick=${() => openSheet("job", { j })}><span class="logo-sq" style="width:40px;height:40px;background:var(--ink);font-size:14px">${initials(j.company)}</span><span class="grow" style="min-width:0"><b class="small">${j.title}</b><br /><span class="tiny muted">${j.company} · ${j.place}</span><br /><span class="pill pill-gold" style="margin-top:4px;height:20px;font-size:11px">${j.contract}</span></span></button>`)}</div>`}
     ${(prods.data || []).length > 0 && html`<div class="dk-card j-scope"><div class="dk-h"><${JoyauLogo} slogan=${false} /><button class="link" onClick=${() => go("joyau")}>La boutique</button></div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${prods.data.slice(0, 4).map(p => html`<button key=${p.id} class="pcard" style="padding:5px;gap:4px" onClick=${() => push("product", { id: p.id })}><span class="ph" style="height:96px"><img class="photo" src=${p.photo_url} alt=${p.name} loading="lazy" /></span><span class="nm" style="font-size:12.5px;min-height:0;-webkit-line-clamp:1">${p.name}</span><span class="pr" style="font-size:14px">${priceLabel(p)}</span></button>`)}</div></div>`}
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${prods.data.slice(0, 4).map(p => html`<button key=${p.id} class="pcard" style="padding:5px;gap:4px" onClick=${() => push("product", { id: p.id })}><span class="ph" style="height:96px">${p.photo_url ? html`<img class="photo" src=${p.photo_url} alt=${p.name} loading="lazy" />` : html`<${ServiceVisual} p=${p} />`}</span><span class="nm" style="font-size:12.5px;min-height:0;-webkit-line-clamp:1">${p.name}</span><span class="pr" style="font-size:14px">${priceLabel(p)}</span></button>`)}</div></div>`}
   </div>`;
 }
 

@@ -175,12 +175,22 @@ function Slider({ slides, sponso }) {
   </div>`;
 }
 
+/* Visuel d'un service (sans photo) : couleurs Joyau, icône et nom du métier */
+const SV_COLORS = [["#1D4ED8", "#2563EB", "#FFC93C", "#fff"], ["#D62839", "#E8475A", "#FFC93C", "#fff"], ["#0B1B3F", "#1D4ED8", "#FFC93C", "#fff"], ["#FFC93C", "#FFD96B", "#1D4ED8", "#0B1B3F"]];
+function ServiceVisual({ p, big }) {
+  const i = Math.max(0, SERVICE_CATS.indexOf(p.cat)); const [bg, ring, tile, fg] = SV_COLORS[i % SV_COLORS.length];
+  return html`<span class=${"sv-vis" + (big ? " big" : "")} style=${"background:" + bg + ";color:" + fg}>
+    <span class="ring" style=${"border-color:" + ring}></span>
+    <span class="tile" style=${"background:" + tile}><${Icon} n="wrench" s=${big ? 54 : 30} c=${tile === "#FFC93C" ? "#0B1B3F" : "#fff"} /></span>
+    <b>${p.cat}</b>
+  </span>`;
+}
 function ProductCard({ p }) {
   const fav = getFavs().includes(p.id);
   const shop = p.shops || {};
   return html`<div style="position:relative">
     <button class="pcard" style="width:100%" onClick=${() => push("product", { id: p.id })}>
-      <span class="ph"><img class="photo" src=${p.photo_url} alt=${p.name} loading="lazy" /><span class="cat">${p.cat === "Services" ? "Service" : p.cat}</span></span>
+      <span class="ph">${p.photo_url ? html`<img class="photo" src=${p.photo_url} alt=${p.name} loading="lazy" />` : html`<${ServiceVisual} p=${p} />`}${p.photo_url && html`<span class="cat">${p.cat === "Services" ? "Service" : p.cat}</span>`}</span>
       <span class="nm">${p.name}</span><span class="sl">${shop.name || ""}${p.kind === "service" ? (p.zone || shop.zone ? " · " + (p.zone || shop.zone) : "") : shop.city ? " · " + shop.city : ""}</span><span class="pr">${priceLabel(p)}</span>
     </button>
     <button class="fav" aria-label=${fav ? "Retirer des favoris" : "Ajouter aux favoris"} aria-pressed=${fav} onClick=${() => toggleFav(p.id)}><${Icon} n="heart" s=${17} c=${fav ? "#D62839" : "#0B1B3F"} fill=${fav ? "#D62839" : "none"} /></button>
@@ -264,7 +274,7 @@ function JoyauTab() {
         ${shops.length > 0 && html`<div class="section-title"><h2>Boutiques</h2></div>
         <div class="hscroll">${shops.map((s, k) => html`<button key=${s.shop.id} class="card col" style="width:210px;flex:none;text-align:left;background:var(--j-soft);border:0;gap:10px" onClick=${() => push("seller", { id: s.shop.id })}>
           <span class="row"><span class="logo-sq" style=${"width:42px;height:42px;background:" + ["#1D4ED8", "#D62839", "#0B1B3F", "#1F3FC4", "#2563EB"][k % 5]}>${initials(s.shop.name)}</span><span class="grow" style="min-width:0"><b style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${s.shop.name}</b><span class="tiny" style="color:var(--j-muted)">${s.shop.city}</span></span></span>
-          <span class="row" style="gap:6px">${s.items.map(it => html`<span key=${it.id} style="flex:1;height:64px;border-radius:12px;background:#fff;overflow:hidden"><img src=${it.photo_url} alt="" style="width:100%;height:100%;object-fit:cover" loading="lazy" /></span>`)}</span>
+          <span class="row" style="gap:6px">${s.items.map(it => html`<span key=${it.id} style="flex:1;height:64px;border-radius:12px;background:#fff;overflow:hidden">${it.photo_url ? html`<img src=${it.photo_url} alt="" style="width:100%;height:100%;object-fit:cover" loading="lazy" />` : html`<${ServiceVisual} p=${it} />`}</span>`)}</span>
         </button>`)}</div>`}
         <div style="margin-top:26px;background:#1D4ED8;color:#fff;border-radius:24px;padding:24px 20px;position:relative;overflow:hidden" class="col j-cta">
           <span style="position:absolute;right:-60px;top:-90px;width:220px;height:220px;border-radius:999px;border:36px solid #2563EB"></span>
@@ -385,7 +395,7 @@ function Shop({ kind }) {
       <button class="btn btn-line btn-block" onClick=${() => shareLink(s.name, (k === "services" ? "Mes services : " : "Découvrez ma boutique ") + s.name + " sur Joyau", location.origin + "/joyau?s=" + s.id)}><${Icon} n="share" s=${18} />${T.share}</button>
       <div class="section-title" style="margin:6px 0 0"><h2 style="font-size:18px">${k === "services" ? "Mes services" : "Mes annonces"}</h2></div>
       ${list.map(p => html`<div key=${p.id} class="card row" style="border-color:var(--j-line);align-items:flex-start">
-        <span style="width:68px;height:68px;border-radius:14px;background:var(--j-soft);flex:none;overflow:hidden"><img src=${p.photo_url} alt="" style="width:100%;height:100%;object-fit:cover" loading="lazy" /></span>
+        <span style="width:68px;height:68px;border-radius:14px;background:var(--j-soft);flex:none;overflow:hidden;display:flex">${p.photo_url ? html`<img src=${p.photo_url} alt="" style="width:100%;height:100%;object-fit:cover" loading="lazy" />` : html`<${ServiceVisual} p=${p} />`}</span>
         <span class="grow col" style="gap:4px;min-width:0"><b style="font-size:14.5px;line-height:1.3">${p.name}</b><span class="small" style="color:var(--j-muted)">${priceLabel(p)} · ${p.views} vues · ${p.clicks} ${k === "services" ? "demandes" : "commandes"}</span>
           <span class="row" style="gap:8px;margin-top:4px;flex-wrap:wrap"><span class=${"pill " + (p.status === "online" ? "pill-ok" : "pill-grey")}>${p.status === "online" ? "En ligne" : p.status === "hidden_admin" ? "Masqué par l'admin" : "Masqué"}</span>
             ${p.status !== "hidden_admin" && html`<button class="link" style="font-size:13px" onClick=${() => toggle(p)}>${p.status === "online" ? "Masquer" : "Remettre en ligne"}</button>`}
@@ -458,20 +468,16 @@ function ShopForm({ edit, kind }) {
 function ServiceForm({ shop, edit }) {
   const e0 = edit || {};
   const [f, setF] = useState({ name: e0.name || "", cat: e0.cat || shop.metier || SERVICE_CATS[0], mode: e0.price_mode || "des", price: e0.price ? String(e0.price) : "", zone: e0.zone || shop.zone || "", delai: e0.delai || "", description: e0.description || "" });
-  const [main, setMain] = useState(null); const [prev, setPrev] = useState(e0.photo_url || "");
-  const [extra, setExtra] = useState((e0.photos || []).map(u => ({ url: u })));
   const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
   const set = k => e => setF(Object.assign({}, f, { [k]: e.target.value }));
   const submit = async () => {
     const price = f.mode === "devis" ? 0 : parseInt(String(f.price).replace(/\D/g, ""), 10);
-    if (!f.name.trim() || (!main && !prev)) { setErr("Ajoutez une photo et le nom du service."); return; }
+    if (!f.name.trim()) { setErr("Indiquez le nom du service."); return; }
     if (f.mode !== "devis" && !(price > 0)) { setErr("Indiquez un tarif, ou choisissez « Sur devis »."); return; }
     setBusy(true);
     try {
-      const photo_url = main ? publicUrl("products", await uploadFile("products", main, "service")) : e0.photo_url;
-      const photos = [];
-      for (const x of extra) photos.push(x.blob ? publicUrl("products", await uploadFile("products", x.blob, "realisation")) : x.url);
-      const row = { name: f.name.trim(), cat: f.cat, price, price_mode: f.mode, zone: f.zone.trim(), delai: f.delai.trim(), description: f.description.trim(), photo_url, photos };
+      const row = { name: f.name.trim(), cat: f.cat, price, price_mode: f.mode, zone: f.zone.trim(), delai: f.delai.trim(), description: f.description.trim() };
+      if (!edit) row.photo_url = "";
       if (edit) await q(sb.from("products").update(row).eq("id", edit.id));
       else await q(sb.from("products").insert(Object.assign({ shop_id: shop.id, owner: uid() }, row)));
       back(); refresh(); toast(edit ? "Service mis à jour." : shop.status && shop.status !== "active" ? "Service enregistré : il sera visible dès la validation de votre espace." : "Service en ligne sur Joyau.");
@@ -480,10 +486,6 @@ function ServiceForm({ shop, edit }) {
   };
   return html`<div class="overlay j-scope"><${OvHead} title=${edit ? "Modifier le service" : "Nouveau service"} />
     <div class="ov-body col" style="gap:14px">
-      <${Field} label="Photo principale" req><${Upload} id="sv-photo" icon="photo" label="Ajouter une photo" sub="Vous au travail, ou votre meilleure réalisation" preview=${prev} max=${1200} onFile=${(b, u) => { setMain(b); setPrev(u); }} /><//>
-      <${Field} label="Photos de réalisations" hint="Jusqu'à 4 photos : chantiers, avant / après, modèles réalisés…">
-        <div class="sv-thumbs">${extra.map((x, i) => html`<span key=${i} class="sv-thumb"><img src=${x.blob ? x.prev : x.url} alt=${"Réalisation " + (i + 1)} /><button type="button" aria-label="Retirer cette photo" onClick=${() => setExtra(extra.filter((_, j) => j !== i))}><${Icon} n="close" s=${14} /></button></span>`)}
-        ${extra.length < 4 && html`<${Upload} key=${"up" + extra.length} id=${"sv-extra-" + extra.length} icon="plus" label="Ajouter une réalisation" sub=${extra.length + " / 4"} max=${1200} onFile=${(b, u) => setExtra(extra.concat([{ blob: b, prev: u }]))} />`}</div><//>
       <${Field} label="Nom du service" req><input id="sv-name" class="input" value=${f.name} onInput=${set("name")} placeholder="Ex. Installation et réparation de plomberie" /><//>
       <${Field} label="Métier"><select id="sv-cat" class="input" value=${f.cat} onChange=${set("cat")}>${SERVICE_CATS.map(c => html`<option key=${c} value=${c}>${c}</option>`)}</select><//>
       <${Field} label="Tarif" req>
@@ -537,7 +539,7 @@ function ServiceView({ p }) {
   };
   return html`<div class="overlay j-scope wide">
     <${OvHead} title=${shop.name || "Joyau"} right=${html`<button class="icon-btn" style="background:var(--j-soft)" aria-label="Partager ce service" onClick=${() => shareLink(p.name, p.name + " sur Joyau", location.origin + "/joyau?p=" + p.id)}><${Icon} n="share" s=${19} c="#0B1B3F" /></button><button class="icon-btn" style="background:var(--j-soft)" aria-label=${fav ? "Retirer des favoris" : "Ajouter aux favoris"} onClick=${() => toggleFav(p.id)}><${Icon} n="heart" s=${20} c=${fav ? "#D62839" : "#0B1B3F"} fill=${fav ? "#D62839" : "none"} /></button>`} />
-    <div class="prod-grid"><div class="prod-ph-wrap"><div class="prod-ph" style="aspect-ratio:4/3;max-height:420px;width:100%;background:var(--j-soft);overflow:hidden;position:relative"><img src=${pics[ph] || p.photo_url} alt=${p.name} style="width:100%;height:100%;object-fit:cover;display:block" /></div>
+    <div class="prod-grid"><div class="prod-ph-wrap"><div class="prod-ph" style="aspect-ratio:4/3;max-height:420px;width:100%;background:var(--j-soft);overflow:hidden;position:relative">${pics.length ? html`<img src=${pics[ph] || p.photo_url} alt=${p.name} style="width:100%;height:100%;object-fit:cover;display:block" />` : html`<${ServiceVisual} p=${p} big />`}</div>
       ${pics.length > 1 && html`<div class="sv-gal">${pics.map((u, i) => html`<button key=${i} class=${i === ph ? "on" : ""} aria-label=${"Photo " + (i + 1)} onClick=${() => setPh(i)}><img src=${u} alt="" /></button>`)}</div>`}</div>
     <div class="ov-body col" style="gap:16px">
       ${p.owner === uid() && shop.status && shop.status !== "active" && html`<div class="demo-note" style="background:var(--warn-soft);color:var(--warn)">Votre espace prestataire est en attente de validation : ce service sera visible dès qu'il sera validé.</div>`}

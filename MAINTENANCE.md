@@ -34,7 +34,7 @@ Application web mobile (PWA) : Force Chrétienne (réseau social des professionn
 
 ## Joyau : produits et services
 - Deux types d'espaces vendeur : boutique (shops.kind = 'boutique', produits) et espace prestataire (shops.kind = 'services', services). Un vendeur peut avoir les deux.
-- Un service : tarif « à partir de », fixe ou « sur devis » (products.price_mode), zone, délai, photos de réalisations (products.photos). Bouton « Demander un devis sur WhatsApp ».
+- Un service : tarif « à partir de », fixe ou « sur devis » (products.price_mode), zone, délai. Pas de photo : un visuel aux couleurs de Joyau avec le métier (ServiceVisual). Bouton « Demander un devis sur WhatsApp ».
 - Rubrique « Prestations de services » séparée dans Joyau, avec tri par métier (SERVICE_CATS).
 
 ## Fichiers
