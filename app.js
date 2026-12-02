@@ -1329,12 +1329,14 @@ function InstallJoyauSheet() {
     <button class="btn btn-j btn-block" onClick=${closeSheet}>J'ai compris</button>
   </div><//>`;
 }
+/* Logo Joyau (haut et bas de page) : retour à l'accueil Joyau */
+function joyauHome() { UI.jcat = "Tout"; UI.jq = ""; UI.jf = {}; UI.stack = []; UI.sheet = null; if (!JOYAU_MODE) UI.tab = "joyau"; rerender(); try { window.scrollTo({ top: 0, behavior: "smooth" }); } catch (e) { window.scrollTo(0, 0); } }
 function JoyauTop({ hasShop }) {
   const n = getFavs().length;
   return html`<div class="j-top">
     <div class="row">
       ${!JOYAU_MODE && isMember() && html`<button class="icon-btn" style="background:var(--j-soft)" aria-label="Retour à Force Chrétienne" onClick=${() => go("home")}><${Shield} s=${26} /></button>`}
-      <span class="grow"><${JoyauLogo} slogan=${JOYAU_MODE || !isMember()} /></span>
+      <span class="grow"><button class="j-home" aria-label="Accueil Joyau" onClick=${joyauHome}><${JoyauLogo} slogan=${JOYAU_MODE || !isMember()} /></button></span>
       ${JOYAU_MODE && !isStandalone() && html`<button class="icon-btn" style="background:#FFF7DD" aria-label="Installer Joyau sur l'écran d'accueil" onClick=${installJoyau}><${Icon} n="download" s=${20} c="#1F3FC4" /></button>`}
       <button class="icon-btn" style="background:var(--j-soft)" aria-label=${"Mes favoris" + (n ? ", " + n : "")} onClick=${() => push("favs")}><${Icon} n="heart" s=${20} c="#0B1B3F" />${n ? html`<span class="badge">${n}</span>` : ""}</button>
       <button class="btn btn-sm" style="background:#D62839;color:#fff;padding:0 12px" onClick=${openShop}><${Icon} n="store" s=${17} />${hasShop ? "Mon espace" : "Vendre"}</button>
@@ -1963,7 +1965,7 @@ function DeskMessages() {
 /* Joyau : flèches des bannières et pied de page */
 function JoyauFooter() {
   return html`<footer class="j-foot"><div class="j-foot-in">
-    <div class="col" style="gap:12px;max-width:320px"><span class="j-logo"><span class="sq"><${Bag} s=${28} /></span><span><b style="color:#fff">joyau</b><small style="color:var(--j-yellow)">ICI, ON VEND TOUT</small></span></span><span class="small" style="color:#C7D4F0;line-height:1.6">${JOYAU_MODE ? "Achetez auprès de vendeurs de confiance et commandez directement sur WhatsApp." : "La boutique de Force Chrétienne : achetez auprès de vendeurs de confiance et commandez directement sur WhatsApp."}</span></div>
+    <div class="col" style="gap:12px;max-width:320px"><button class="j-home" aria-label="Accueil Joyau" onClick=${joyauHome}><span class="j-logo"><span class="sq"><${Bag} s=${28} /></span><span><b style="color:#fff">joyau</b><small style="color:var(--j-yellow)">ICI, ON VEND TOUT</small></span></span></button><span class="small" style="color:#C7D4F0;line-height:1.6">${JOYAU_MODE ? "Achetez auprès de vendeurs de confiance et commandez directement sur WhatsApp." : "La boutique de Force Chrétienne : achetez auprès de vendeurs de confiance et commandez directement sur WhatsApp."}</span></div>
     <div class="col" style="gap:9px"><b>Acheter</b>${["Immobilier", "Gastronomie", "Mode", "Services"].map(c => html`<button key=${c} class="j-foot-l" onClick=${() => { UI.jcat = c; rerender(); try { window.scrollTo(0, 0); } catch (e) {} }}>${c === "Services" ? "Prestations de services" : c}</button>`)}</div>
     <div class="col" style="gap:9px"><b>Vendre</b><button class="j-foot-l" onClick=${openShop}>Ouvrir ma boutique</button><button class="j-foot-l" onClick=${openShop}>Espace vendeur</button><span class="small" style="color:#C7D4F0">Gratuit et sans commission</span></div>
     ${JOYAU_MODE ? html`<div class="col" style="gap:9px"><b>Mon espace</b><button class="j-foot-l" onClick=${() => push("favs")}>Mes favoris</button><button class="j-foot-l" onClick=${installJoyau}>Installer l'application</button></div>`

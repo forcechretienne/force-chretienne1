@@ -210,12 +210,14 @@ function InstallJoyauSheet() {
     <button class="btn btn-j btn-block" onClick=${closeSheet}>J'ai compris</button>
   </div><//>`;
 }
+/* Logo Joyau (haut et bas de page) : retour à l'accueil Joyau */
+function joyauHome() { UI.jcat = "Tout"; UI.jq = ""; UI.jf = {}; UI.stack = []; UI.sheet = null; if (!JOYAU_MODE) UI.tab = "joyau"; rerender(); try { window.scrollTo({ top: 0, behavior: "smooth" }); } catch (e) { window.scrollTo(0, 0); } }
 function JoyauTop({ hasShop }) {
   const n = getFavs().length;
   return html`<div class="j-top">
     <div class="row">
       ${!JOYAU_MODE && isMember() && html`<button class="icon-btn" style="background:var(--j-soft)" aria-label="Retour à Force Chrétienne" onClick=${() => go("home")}><${Shield} s=${26} /></button>`}
-      <span class="grow"><${JoyauLogo} slogan=${JOYAU_MODE || !isMember()} /></span>
+      <span class="grow"><button class="j-home" aria-label="Accueil Joyau" onClick=${joyauHome}><${JoyauLogo} slogan=${JOYAU_MODE || !isMember()} /></button></span>
       ${JOYAU_MODE && !isStandalone() && html`<button class="icon-btn" style="background:#FFF7DD" aria-label="Installer Joyau sur l'écran d'accueil" onClick=${installJoyau}><${Icon} n="download" s=${20} c="#1F3FC4" /></button>`}
       <button class="icon-btn" style="background:var(--j-soft)" aria-label=${"Mes favoris" + (n ? ", " + n : "")} onClick=${() => push("favs")}><${Icon} n="heart" s=${20} c="#0B1B3F" />${n ? html`<span class="badge">${n}</span>` : ""}</button>
       <button class="btn btn-sm" style="background:#D62839;color:#fff;padding:0 12px" onClick=${openShop}><${Icon} n="store" s=${17} />${hasShop ? "Mon espace" : "Vendre"}</button>
