@@ -37,6 +37,11 @@ Application web mobile (PWA) : Force Chrétienne (réseau social des professionn
 - Un service : tarif « à partir de », fixe ou « sur devis » (products.price_mode), zone, délai. Pas de photo : un visuel aux couleurs de Joyau avec le métier (ServiceVisual). Bouton « Demander un devis sur WhatsApp ».
 - Rubrique « Prestations de services » séparée dans Joyau, avec tri par métier (SERVICE_CATS).
 
+## Joyau : fiches techniques par catégorie
+- CAT_SPECS (src__joyau.js) définit pour chaque catégorie les champs demandés (products.specs), les choix proposés à l'acheteur et l'action : Commander, Demander une visite (Immobilier), Contacter le vendeur (Auto & Moto).
+- Jusqu'à 5 photos par produit (photo_url + products.photos), stock facultatif (products.stock : vide = non suivi, 0 = rupture / vendu).
+- Filtres dans chaque catégorie : prix, marque, état, taille, type de bien, commune, carburant, disponibilité, tri par prix.
+
 ## Fichiers
 - **Sources à modifier** : `src__core.js` (socle, cache, icônes, composants), `src__auth.js` (comptes, inscription, adhésion), `src__social.js` (fil, réseau, profils, messagerie, notifications), `src__opps.js` (emplois, services, affaires), `src__joyau.js` (marketplace, boutiques), `src__main.js` (profil, admin, navigation, installation), `src__app.css` (styles), `tpl__index.html`, `tpl__joyau.html`, `tpl__sw.js`, `img__*.svg` (illustrations).
 - **Fichiers générés** (ne pas modifier à la main) : `app.js`, `app.css`, `index.html`, `joyau.html`, `sw.js` → produits par `python3 build.py`.

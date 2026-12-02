@@ -1003,5 +1003,16 @@ begin
 end $$;
 
 
+-- ---------------------------------------------------------------------
+-- 17. Joyau : fiche technique par catégorie, stock et plusieurs photos
+-- ---------------------------------------------------------------------
+alter table public.products add column if not exists specs jsonb not null default '{}'::jsonb;
+alter table public.products add column if not exists stock integer;
+do $$ begin
+  alter table public.products add constraint products_stock_chk check (stock is null or stock >= 0);
+exception when duplicate_object then null; end $$;
+create index if not exists products_cat_idx on public.products(cat, status);
+
+
 -- Fin. Vérification : la requête suivante doit afficher les deux e-mails administrateurs.
 select email as administrateurs from public.admin_emails;

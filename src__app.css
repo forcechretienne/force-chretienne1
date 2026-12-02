@@ -280,6 +280,26 @@ textarea.input { height: auto; min-height: 110px; padding: 12px 14px; resize: ve
 .sv-vis.big b { font-size: 24px; }
 .sv-vis.big .ring { border-width: 40px; }
 @container (max-width: 100px) { .sv-vis b, .sv-vis .ring { display: none; } .sv-vis .tile { width: 62%; height: 62%; border-radius: 12px; } .sv-vis .tile svg { width: 60%; height: 60%; } }
+/* Joyau : fiches techniques, stock, filtres */
+.pcard .sp { font-size: 11.5px; font-weight: 600; color: var(--j-blue); padding: 0 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: -4px; }
+.out-tag { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(-6deg); background: rgba(11,27,63,0.88); color: #fff; font-family: var(--f-head); font-weight: 800; font-size: 13px; padding: 6px 12px; border-radius: 10px; white-space: nowrap; z-index: 1; }
+.stock-tag { align-self: flex-start; font-size: 12.5px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: var(--ok-soft); color: var(--ok); }
+.stock-tag.low { background: var(--warn-soft); color: var(--warn); }
+.stock-tag.out { background: var(--danger-soft); color: var(--danger); }
+.specs { border: 1.5px solid var(--j-line); border-radius: 16px; padding: 14px; }
+.specs dl { margin: 10px 0 0; display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; }
+.specs dl div { min-width: 0; }
+.specs dt { font-size: 12px; color: var(--j-muted); }
+.specs dd { margin: 2px 0 0; font-weight: 700; font-size: 14px; overflow-wrap: anywhere; }
+.pf-grid { display: grid; gap: 12px; }
+.jf { margin: -4px 0 14px; display: flex; flex-direction: column; gap: 10px; }
+.jf .chip { height: 36px; }
+.jf-tri { width: auto; height: 36px; border-radius: 999px; font-size: 13.5px; padding: 0 12px; margin-left: auto; }
+.jf-panel { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 14px; border-radius: 18px; background: var(--j-soft); }
+.jf-f { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; font-weight: 700; min-width: 0; }
+.jf-f .input { height: 42px; font-size: 14px; border-radius: 12px; padding: 0 10px; }
+.jf-check { flex-direction: row; align-items: center; gap: 8px; grid-column: 1 / -1; }
+.jf-check input { width: 18px; height: 18px; accent-color: var(--j-blue); }
 .sv-cta { flex-wrap: wrap; }
 .sv-cta .grow { flex: 1 1 200px; }
 .sv-cta .btn { flex: 1 1 100%; }
@@ -382,6 +402,9 @@ textarea.input { height: auto; min-height: 110px; padding: 12px 14px; resize: ve
   .prod-ph-wrap .prod-ph { margin: 0 !important; position: static !important; }
   .prod-ph-wrap .sv-gal { padding: 10px 0 0; }
   .sv-info { grid-template-columns: 1fr 1fr; }
+  .pf-grid { grid-template-columns: 1fr 1fr; }
+  .jf-panel { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .specs dl { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .sv-cta { flex-wrap: nowrap; }
   .sv-cta .btn { flex: none; }
   /* Accueil (non connecté) : deux colonnes */
