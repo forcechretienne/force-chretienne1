@@ -585,6 +585,7 @@ function ShopForm({ edit, kind }) {
 function ServiceForm({ shop, edit }) {
   const e0 = edit || {};
   const [f, setF] = useState({ name: e0.name || "", cat: e0.cat || shop.metier || SERVICE_CATS[0], mode: e0.price_mode || "des", price: e0.price ? String(e0.price) : "", zone: e0.zone || shop.zone || "", delai: e0.delai || "", description: e0.description || "" });
+  const [pics, setPics] = useState([e0.photo_url].concat(e0.photos || []).filter(Boolean).map(u => ({ url: u })));
   const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
   const set = k => e => setF(Object.assign({}, f, { [k]: e.target.value }));
   const submit = async () => {
@@ -594,7 +595,9 @@ function ServiceForm({ shop, edit }) {
     setBusy(true);
     try {
       const row = { name: f.name.trim(), cat: f.cat, price, price_mode: f.mode, zone: f.zone.trim(), delai: f.delai.trim(), description: f.description.trim() };
-      if (!edit) row.photo_url = "";
+      const urls = [];
+      for (const x of pics) urls.push(x.blob ? publicUrl("products", await uploadFile("products", x.blob, "service")) : x.url);
+      row.photo_url = urls[0] || ""; row.photos = urls.slice(1);
       if (edit) await q(sb.from("products").update(row).eq("id", edit.id));
       else await q(sb.from("products").insert(Object.assign({ shop_id: shop.id, owner: uid() }, row)));
       back(); refresh(); toast(edit ? "Service mis à jour." : shop.status && shop.status !== "active" ? "Service enregistré : il sera visible dès la validation de votre espace." : "Service en ligne sur Joyau.");
@@ -609,6 +612,9 @@ function ServiceForm({ shop, edit }) {
         <div class="seg">${[["des", "À partir de"], ["fixe", "Prix fixe"], ["devis", "Sur devis"]].map(([k, l]) => html`<button type="button" key=${k} class=${f.mode === k ? "on" : ""} onClick=${() => setF(Object.assign({}, f, { mode: k }))}>${l}</button>`)}</div>
         ${f.mode !== "devis" ? html`<input id="sv-price" class="input" style="margin-top:8px" inputmode="numeric" value=${f.price} onInput=${set("price")} placeholder="Montant en FCFA, ex. 15000" />` : html`<span class="small" style="color:var(--j-muted);margin-top:6px">Le client vous décrit son besoin et vous lui envoyez votre prix sur WhatsApp.</span>`}
       <//>
+      <${Field} label="Photos de vos réalisations" hint="Facultatif, jusqu'à 5 photos : chantiers terminés, avant / après, travaux réalisés. La première sert de photo principale.">
+        <div class="sv-thumbs">${pics.map((x, i) => html`<span key=${i} class="sv-thumb"><img src=${x.blob ? x.prev : x.url} alt=${"Photo " + (i + 1)} /><button type="button" aria-label="Retirer cette photo" onClick=${() => setPics(pics.filter((_, j) => j !== i))}><${Icon} n="close" s=${14} /></button></span>`)}
+        ${pics.length < 5 && html`<${Upload} key=${"up" + pics.length} id=${"sv-photo-" + pics.length} icon=${pics.length ? "plus" : "photo"} label="Ajouter une photo" sub=${pics.length + " / 5"} max=${1200} onFile=${(b, u) => setPics(pics.concat([{ blob: b, prev: u }]))} />`}</div><//>
       <${Field} label="Zone d'intervention"><input id="sv-zone" class="input" value=${f.zone} onInput=${set("zone")} placeholder="Ex. Cocody, Riviera, Bingerville" /><//>
       <${Field} label="Délai ou disponibilité"><input id="sv-delai" class="input" value=${f.delai} onInput=${set("delai")} placeholder="Ex. Intervention sous 24 h, 7 j / 7" /><//>
       <${Field} label="Description"><textarea id="sv-desc" class="input" value=${f.description} onInput=${set("description")} placeholder="Ce que comprend votre prestation, le matériel fourni, les garanties…"></textarea><//>
