@@ -1127,5 +1127,67 @@ where not exists (select 1 from public.banners);
 
 select 'bannieres OK' as resultat, (select count(*) from public.banners) as nombre;
 
+-- ---------------------------------------------------------------------
+-- 21. Joyau : vendeurs sans e-mail (connexion par numéro WhatsApp) et numéro d'appel
+-- ---------------------------------------------------------------------
+-- Numéro pour les appels, affiché sur la boutique (le WhatsApp reste pour les commandes)
+alter table public.shops add column if not exists tel text not null default '';
+
+-- L'adresse interne des comptes sans e-mail (…@joyau.invalid) n'est jamais recopiée dans le profil
+create or replace function public.profiles_guard() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare v_email text;
+begin
+  if tg_op = 'INSERT' then
+    if new.id <> auth.uid() and not public.is_admin() then raise exception 'Action non autorisée'; end if;
+    select email into v_email from auth.users where id = new.id;
+    if exists (select 1 from public.admin_emails a where lower(a.email) = lower(v_email)) then
+      new.role := 'admin'; new.status := 'active'; new.account_type := 'member';
+    elsif coalesce(new.account_type, 'member') = 'seller' then
+      new.role := 'member'; new.status := 'active'; new.account_type := 'seller';
+    else
+      new.role := 'member'; new.status := 'pending'; new.account_type := 'member';
+    end if;
+    if coalesce(new.mail, '') = '' and coalesce(v_email, '') not like '%@joyau.invalid' then new.mail := coalesce(v_email, ''); end if;
+  elsif tg_op = 'UPDATE' then
+    if not public.is_admin() then
+      new.role := old.role;
+      if old.account_type = 'seller' and new.account_type = 'member' then
+        new.status := 'pending';            -- un vendeur demande à rejoindre le réseau
+      else
+        new.account_type := old.account_type;
+        new.status := case when old.status = 'refused' and old.account_type = 'member' then 'pending' else old.status end;
+      end if;
+    end if;
+  end if;
+  return new;
+end $$;
+
+-- Mot de passe oublié sans e-mail : le vendeur prévient l'administrateur, qui lui remet un mot de passe provisoire
+create table if not exists public.password_requests (
+  phone text primary key,
+  created_at timestamptz not null default now()
+);
+alter table public.password_requests enable row level security;
+
+create or replace function public.ask_password_reset(p_phone text) returns boolean
+language plpgsql security definer set search_path = public as $$
+declare d text; v_id uuid; v_name text;
+begin
+  d := regexp_replace(coalesce(p_phone, ''), '\D', '', 'g');
+  if left(d, 2) = '00' then d := substr(d, 3); end if;
+  if length(d) = 10 then d := '225' || d; end if;
+  select u.id into v_id from auth.users u where u.email = d || '@joyau.invalid';
+  if v_id is null then return false; end if;
+  if exists (select 1 from public.password_requests where phone = d and created_at > now() - interval '30 minutes') then return true; end if;
+  insert into public.password_requests (phone, created_at) values (d, now()) on conflict (phone) do update set created_at = now();
+  select trim(coalesce(prenoms, '') || ' ' || coalesce(nom, '')) into v_name from public.profiles where id = v_id;
+  perform public.notify_admins('Mot de passe oublié : ' || coalesce(nullif(v_name, ''), 'un vendeur Joyau') || ' (WhatsApp +' || d || ') demande un nouveau mot de passe. Espace administrateur → Comptes → « Nouveau mot de passe ».');
+  return true;
+end $$;
+grant execute on function public.ask_password_reset(text) to anon, authenticated;
+
+select 'vendeurs sans e-mail OK' as resultat;
+
 -- Fin. Vérification : la requête suivante doit afficher les deux e-mails administrateurs.
 select email as administrateurs from public.admin_emails;

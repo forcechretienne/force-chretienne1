@@ -77,3 +77,9 @@ Couleurs : Force Chrétienne = blanc, gris anthracite #23262D, or brillant ; Joy
 - Gestion : Espace administrateur → onglet **Bannières** : ajouter une diapositive (image, étiquette, titre, texte, couleur, lien vers une catégorie / un article / « Ouvrir ma boutique », date de fin), modifier, masquer, monter/descendre, supprimer.
 - Une bannière sans diapositive en ligne disparaît de la page. Si la table est inaccessible, les bannières d'origine s'affichent.
 - « Le top des ventes » et « Recommandé pour vous » restent gérés dans le même onglet (table `featured`).
+
+## Vendeurs Joyau sans e-mail (section 21 + fonction `joyau-auth`)
+- À l'inscription vendeur, l'e-mail est facultatif. Sans e-mail, le compte est créé par la fonction Supabase `joyau-auth` (fichier `joyau-auth-function.ts`, déployée sans « Verify JWT ») avec une adresse interne `<numéro>@joyau.invalid`, jamais utilisée pour écrire.
+- Connexion : « E-mail ou numéro WhatsApp » + mot de passe.
+- Mot de passe oublié sans e-mail : le vendeur saisit son numéro → l'administrateur reçoit une notification → Espace administrateur → Comptes → « Nouveau mot de passe » → envoi sur WhatsApp.
+- Numéro d'appel : `profiles.tel` (inscription) et `shops.tel` (formulaire de boutique) ; bouton « Appeler » sur la boutique et les annonces quand il est renseigné.

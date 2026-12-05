@@ -331,16 +331,31 @@ function AdminAll() {
   const [qq, setQ] = useState("");
   const m = useData("admin-all", () => q(sb.from("profiles").select("*").neq("status", "pending").order("created_at", { ascending: false }).limit(1000)));
   const [kind, setKind] = useState("all");
-  const list = (m.data || []).filter(x => (kind === "all" || (x.account_type || "member") === kind) && (!qq || [fullName(x), x.mail, x.eglise, x.tel].join(" ").toLowerCase().includes(qq.toLowerCase())));
+  const list = (m.data || []).filter(x => (kind === "all" || (x.account_type || "member") === kind) && (!qq || [fullName(x), x.mail, x.eglise, x.tel, x.whatsapp].join(" ").toLowerCase().includes(qq.toLowerCase())));
   const setStatus = async (x, st) => { try { await q(sb.from("profiles").update({ status: st }).eq("id", x.id)); refresh(); toast(st === "active" ? "Membre réactivé." : "Membre suspendu."); } catch (e) { fail(e); } };
   return html`<div class="col">
     <div class="search"><${Icon} n="search" s=${19} c="#63666F" /><input id="adm-q" class="input" value=${qq} onInput=${e => setQ(e.target.value)} placeholder="Nom, e-mail, église…" /></div>
     <div class="chips" style="margin:2px 0 6px">${[["all", "Tous"], ["member", "Membres Force Chrétienne"], ["seller", "Vendeurs Joyau"]].map(([k, l]) => html`<button key=${k} class=${"chip" + (kind === k ? " on" : "")} onClick=${() => setKind(k)}>${l}</button>`)}</div>
-    ${list.map(x => html`<div key=${x.id} class="list-row"><${Avatar} p=${x} size=${42} /><span class="grow" style="min-width:0"><b class="small">${fullName(x)}</b>${x.role === "admin" && html` <span class="pill pill-gold">Admin</span>`}<br /><span class="tiny muted">${x.mail} · ${x.account_type === "seller" ? "vendeur Joyau" : "membre"}${x.status === "active" ? "" : " · refusé / suspendu"}</span></span>
+    ${list.map(x => html`<div key=${x.id} class="list-row"><${Avatar} p=${x} size=${42} /><span class="grow" style="min-width:0"><b class="small">${fullName(x)}</b>${x.role === "admin" && html` <span class="pill pill-gold">Admin</span>`}<br /><span class="tiny muted">${x.mail || (x.whatsapp ? "WhatsApp " + x.whatsapp : "")} · ${x.account_type === "seller" ? "vendeur Joyau" : "membre"}${x.status === "active" ? "" : " · refusé / suspendu"}</span></span>
+      ${x.account_type === "seller" && !x.mail && html`<button class="btn btn-ghost btn-sm" onClick=${() => openSheet("tmpPw", { p: x })}>Nouveau mot de passe</button>`}
       ${x.role !== "admin" && (x.status === "active" ? html`<button class="btn btn-line btn-sm" onClick=${() => openSheet("confirm", { title: "Suspendre " + fullName(x) + " ?", text: x.account_type === "seller" ? "Il ne pourra plus ouvrir de boutique ni ajouter de produits tant que vous ne l'aurez pas réactivé." : "Il n'aura plus accès au réseau tant que vous ne l'aurez pas réactivé.", ok: "Suspendre", fn: () => setStatus(x, "refused") })}>Suspendre</button>` : html`<button class="btn btn-ghost btn-sm" onClick=${() => setStatus(x, "active")}>Réactiver</button>`)}</div>`)}
   </div>`;
 }
 
+/* Vendeur inscrit sans e-mail : mot de passe provisoire remis par l'administrateur */
+function TmpPwSheet({ p }) {
+  const [pw, setPw] = useState(""); const [busy, setBusy] = useState(false); const [err, setErr] = useState("");
+  const gen = async () => { setBusy(true); setErr(""); try { const d = await joyauAuth({ action: "reset", user_id: p.id }); setPw(d.password); } catch (e) { setErr(e.message || String(e)); } setBusy(false); };
+  const msg = "Bonjour " + (p.prenoms || "") + ", voici votre mot de passe provisoire Joyau : " + pw + "\nConnectez-vous avec votre numéro WhatsApp et ce mot de passe.";
+  return html`<${Sheet}><div class="col" style="gap:12px;padding-bottom:4px">
+    <h2 style="font-size:20px">Nouveau mot de passe</h2>
+    <p class="muted" style="line-height:1.55">${fullName(p)} s'est inscrit(e) sans e-mail${p.whatsapp ? " (WhatsApp " + p.whatsapp + ")" : ""}. Générez un mot de passe provisoire et envoyez-le sur son WhatsApp. L'ancien mot de passe ne fonctionnera plus.</p>
+    ${err && html`<span class="err-msg">${err}</span>`}
+    ${pw ? html`<div class="card center" style="font-family:var(--f-head);font-size:24px;letter-spacing:.5px;user-select:all">${pw}</div>
+        <a class="btn btn-block" style="background:#25D366;color:#fff" href=${"https://wa.me/" + waNumber(p.whatsapp || p.tel) + "?text=" + encodeURIComponent(msg)} target="_blank" rel="noopener"><${Icon} n="wa" s=${20} />Envoyer sur WhatsApp</a>`
+      : html`<${Busy} on=${busy} cls="btn btn-ink btn-block" onClick=${gen}>Générer un mot de passe provisoire<//>`}
+    <button class="btn btn-ghost btn-block" onClick=${closeSheet}>Fermer</button></div><//>`;
+}
 function ConfirmSheet({ title, text, ok, fn }) {
   const [busy, setBusy] = useState(false);
   return html`<${Sheet}><div class="col" style="gap:12px;padding-bottom:4px"><h2 style="font-size:20px">${title}</h2><p class="muted" style="line-height:1.55">${text}</p>
@@ -391,6 +406,7 @@ function SheetView({ s }) {
     case "wa": return html`<${WaSheet} msg=${s.msg} num=${s.num} seller=${s.seller} title=${s.title} />`;
     case "newMsg": return html`<${NewMsgSheet} />`;
     case "confirm": return html`<${ConfirmSheet} ...${s} />`;
+    case "tmpPw": return isAdmin() ? html`<${TmpPwSheet} p=${s.p} />` : null;
     case "installJoyau": return html`<${InstallJoyauSheet} />`;
     case "report": return html`<${ReportSheet} product_id=${s.product_id} shop_id=${s.shop_id} name=${s.name} />`;
     case "copy": return html`<${Sheet}><div class="col" style="gap:12px"><h2 style="font-size:19px">Copiez ce lien</h2><input id="copy-url" class="input" readonly value=${s.url} onFocus=${e => e.target.select()} /><button class="btn btn-ink btn-block" onClick=${closeSheet}>Fermer</button></div><//>`;

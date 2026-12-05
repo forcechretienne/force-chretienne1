@@ -1138,7 +1138,7 @@ if (JOYAU_MODE) {
   HERO[1].text = "Les créateurs d'ici";
   ADS2.forEach(x => { if (x.tag === "HIGH-TECH") x.text = "Téléphones et accessoires de nos vendeurs"; });
 }
-const PROD_SEL = "*, shops(id,name,city,whatsapp,owner,verified,status,kind,metier,zone,experience)";
+const PROD_SEL = "*, shops(id,name,city,whatsapp,tel,owner,verified,status,kind,metier,zone,experience)";
 const fetchProducts = () => q(sb.from("products").select(PROD_SEL).eq("status", "online").order("created_at", { ascending: false }).limit(300));
 
 function runAct(a) {
@@ -1159,15 +1159,28 @@ function SellerBadge({ shop, light }) {
 }
 
 /* Compte vendeur Joyau (sans adhésion à Force Chrétienne) */
+/* Vendeurs sans e-mail : le numéro WhatsApp sert d'identifiant (adresse interne jamais utilisée pour écrire) */
+const PHONE_DOMAIN = "@joyau.invalid";
+const phoneLogin = p => { let d = String(p || "").replace(/\D/g, ""); if (d.slice(0, 2) === "00") d = d.slice(2); if (d.length === 10) d = "225" + d; return d + PHONE_DOMAIN; };
+const isPhoneAccount = e => String(e || "").endsWith(PHONE_DOMAIN);
+const telNumber = p => String(p || "").replace(/\D/g, "").length >= 8 ? waNumber(p) : "";
+async function joyauAuth(body) {
+  const tok = (S.session && S.session.access_token) || window.FC_CONFIG.supabaseKey;
+  const r = await fetch(window.FC_CONFIG.supabaseUrl + "/functions/v1/joyau-auth", { method: "POST", headers: { "Content-Type": "application/json", apikey: window.FC_CONFIG.supabaseKey, Authorization: "Bearer " + tok }, body: JSON.stringify(body) });
+  let d = {}; try { d = await r.json(); } catch (e) {}
+  if (!r.ok || d.error) throw new Error(d.error || "Service momentanément indisponible. Réessayez dans un instant.");
+  return d;
+}
 function SellerAuth({ mode }) {
   const draft = (() => { try { return JSON.parse(localStorage.getItem("fc-seller-draft") || "{}"); } catch (e) { return {}; } })();
   const [m, setM] = useState(mode || "signup");
-  const [f, setF] = useState({ prenoms: draft.prenoms || "", nom: draft.nom || "", whatsapp: draft.whatsapp || "", ville: draft.ville || "", email: "", pw: "" });
+  const [f, setF] = useState({ prenoms: draft.prenoms || "", nom: draft.nom || "", whatsapp: draft.whatsapp || "", tel: draft.tel || "", ville: draft.ville || "", email: "", pw: "" });
+  const [asked, setAsked] = useState(false);
   const [err, setErr] = useState(""); const [busy, setBusy] = useState(false); const [check, setCheck] = useState(false); const [sent, setSent] = useState(false);
   const set = k => e => setF(Object.assign({}, f, { [k]: e.target.value }));
   const finish = () => { UI.stack = UI.stack.filter(o => o.type !== "sellerAuth"); if (!JOYAU_MODE && !isMember()) { S.guest = true; UI.tab = "joyau"; } if (canSell()) push("shop"); else { if (isSeller() || JOYAU_MODE) toast("Votre compte ne permet pas de vendre pour le moment. Contactez " + SUPPORT + "."); refresh(); } };
   const saveProfile = async userId => {
-    await q(sb.from("profiles").insert({ id: userId, account_type: "seller", nom: f.nom.trim().toUpperCase(), prenoms: f.prenoms.trim(), whatsapp: f.whatsapp.trim(), tel: f.whatsapp.trim(), ville: f.ville.trim() }));
+    await q(sb.from("profiles").insert({ id: userId, account_type: "seller", nom: f.nom.trim().toUpperCase(), prenoms: f.prenoms.trim(), whatsapp: f.whatsapp.trim(), tel: f.tel.trim() || f.whatsapp.trim(), ville: f.ville.trim() }));
     try { localStorage.removeItem("fc-seller-draft"); } catch (e) {}
     await loadMe();
   };
@@ -1179,22 +1192,30 @@ function SellerAuth({ mode }) {
   const submit = async e => {
     e.preventDefault(); setErr("");
     if (m !== "login" && m !== "forgot") { const x = idOk(); if (x) { setErr(x); return; } }
+    const id = f.email.trim(), byMail = id.includes("@");
     if (m !== "profile") {
-      if (!/^\S+@\S+\.\S+$/.test(f.email.trim())) { setErr("Saisissez une adresse e-mail valide."); return; }
+      if (m === "signup" ? id && !/^\S+@\S+\.\S+$/.test(id) : byMail ? !/^\S+@\S+\.\S+$/.test(id) : id.replace(/\D/g, "").length < 8) { setErr(m === "signup" ? "Cette adresse e-mail n'est pas valide (ou laissez la case vide)." : "Saisissez votre e-mail ou votre numéro WhatsApp."); return; }
       if (m === "signup" && f.pw.length < 8) { setErr("Le mot de passe doit contenir au moins 8 caractères."); return; }
       if (m === "login" && !f.pw) { setErr("Saisissez votre mot de passe."); return; }
     }
     setBusy(true);
     try {
-      if (m === "forgot") { await q(sb.auth.resetPasswordForEmail(f.email.trim(), { redirectTo: location.origin + (JOYAU_MODE ? "/joyau" : "/") })); setSent(true); }
+      if (m === "forgot" && !byMail) { const ok = await q(sb.rpc("ask_password_reset", { p_phone: id })); if (ok) setAsked(true); else setErr("Aucun compte sans e-mail n'est lié à ce numéro. Si vous vous êtes inscrit avec un e-mail, saisissez votre e-mail."); }
+      else if (m === "forgot") { await q(sb.auth.resetPasswordForEmail(id, { redirectTo: location.origin + (JOYAU_MODE ? "/joyau" : "/") })); setSent(true); }
+      else if (m === "signup" && !id) {
+        try { localStorage.setItem("fc-seller-draft", JSON.stringify({ prenoms: f.prenoms, nom: f.nom, whatsapp: f.whatsapp, tel: f.tel, ville: f.ville })); } catch (x) {}
+        const r = await joyauAuth({ action: "signup", phone: f.whatsapp, password: f.pw });
+        const d = await q(sb.auth.signInWithPassword({ email: r.email, password: f.pw }));
+        S.session = d.session; await saveProfile(d.user.id); toast("Compte vendeur créé !"); finish();
+      }
       else if (m === "signup") {
-        try { localStorage.setItem("fc-seller-draft", JSON.stringify({ prenoms: f.prenoms, nom: f.nom, whatsapp: f.whatsapp, ville: f.ville })); } catch (x) {}
-        const d = await q(sb.auth.signUp({ email: f.email.trim(), password: f.pw, options: { emailRedirectTo: location.origin + (JOYAU_MODE ? "/joyau" : "/") } }));
+        try { localStorage.setItem("fc-seller-draft", JSON.stringify({ prenoms: f.prenoms, nom: f.nom, whatsapp: f.whatsapp, tel: f.tel, ville: f.ville })); } catch (x) {}
+        const d = await q(sb.auth.signUp({ email: id, password: f.pw, options: { emailRedirectTo: location.origin + (JOYAU_MODE ? "/joyau" : "/") } }));
         if (d.user && d.user.identities && d.user.identities.length === 0) setErr("Un compte existe déjà avec cet e-mail. Connectez-vous.");
         else if (!d.session) setCheck(true);
         else { S.session = d.session; await saveProfile(d.user.id); toast("Compte vendeur créé !"); finish(); }
       } else if (m === "login") {
-        const d = await q(sb.auth.signInWithPassword({ email: f.email.trim(), password: f.pw }));
+        const d = await q(sb.auth.signInWithPassword({ email: byMail ? id : phoneLogin(id), password: f.pw }));
         S.session = d.session; await loadMe();
         if (!S.me) setM("profile"); else finish();
       } else { await saveProfile(uid()); toast("Compte vendeur créé !"); finish(); }
@@ -1211,18 +1232,21 @@ function SellerAuth({ mode }) {
       ${m === "signup" && html`<div style="background:#1D4ED8;color:#fff;border-radius:20px;padding:18px" class="col"><b style="font-family:var(--f-head);font-size:20px">Ouvrez votre boutique, c'est gratuit</b><span class="small" style="color:#DCE7FF;line-height:1.5">Créez votre compte vendeur, présentez votre boutique : l'administrateur la valide, puis vos produits sont publiés instantanément. Les commandes arrivent sur votre WhatsApp.</span></div>`}
       ${m === "login" && html`<h2 style="font-size:22px">Heureux de vous revoir</h2><p class="small muted" style="margin-top:-8px">${JOYAU_MODE ? "Connectez-vous à votre compte vendeur Joyau." : "Vendeur Joyau ou membre de Force Chrétienne : connectez-vous avec votre compte."}</p>`}
       ${m === "profile" && html`<h2 style="font-size:22px">Vos informations de vendeur</h2>`}
-      ${m === "forgot" && html`<h2 style="font-size:22px">Mot de passe oublié</h2><p class="small muted" style="margin-top:-8px;line-height:1.5">Entrez votre e-mail : vous recevrez un lien pour choisir un nouveau mot de passe.</p>`}
+      ${m === "forgot" && html`<h2 style="font-size:22px">Mot de passe oublié</h2><p class="small muted" style="margin-top:-8px;line-height:1.5">Entrez votre e-mail : vous recevrez un lien pour choisir un nouveau mot de passe. Inscrit sans e-mail ? Entrez votre numéro WhatsApp : l'administrateur de Joyau vous enverra un mot de passe provisoire sur WhatsApp.</p>`}
       ${m !== "login" && m !== "forgot" && html`
         <div class="row" style="gap:10px;align-items:flex-start"><span class="grow"><${Field} label="Prénoms" req><input id="sa-prenoms" class="input" value=${f.prenoms} onInput=${set("prenoms")} autocomplete="given-name" /><//></span><span class="grow"><${Field} label="Nom" req><input id="sa-nom" class="input" value=${f.nom} onInput=${set("nom")} autocomplete="family-name" /><//></span></div>
         <${Field} label="Numéro WhatsApp" req hint="Les commandes des acheteurs arrivent sur ce numéro."><input id="sa-wa" class="input" type="tel" inputmode="tel" value=${f.whatsapp} onInput=${set("whatsapp")} placeholder="07 00 00 00 00" /><//>
+        <${Field} label="Numéro de téléphone (appels)" hint="Facultatif : si vous le laissez vide, on utilise votre numéro WhatsApp."><input id="sa-tel" class="input" type="tel" inputmode="tel" autocomplete="tel" value=${f.tel} onInput=${set("tel")} placeholder="07 00 00 00 00" /><//>
         <${Field} label="Ville ou quartier"><input id="sa-ville" class="input" value=${f.ville} onInput=${set("ville")} placeholder="Abidjan, Cocody" /><//>`}
       ${m !== "profile" && html`
-        <${Field} label="E-mail" req><input id="sa-email" class="input" type="email" autocomplete="email" value=${f.email} onInput=${set("email")} placeholder="nom@exemple.com" /><//>
+        ${m === "signup" ? html`<${Field} label="E-mail (facultatif)" hint="Utile pour récupérer vous-même votre mot de passe. Sans e-mail, vous vous connecterez avec votre numéro WhatsApp."><input id="sa-email" class="input" type="email" autocomplete="email" value=${f.email} onInput=${set("email")} placeholder="nom@exemple.com" /><//>`
+          : html`<${Field} label="E-mail ou numéro WhatsApp" req><input id="sa-email" class="input" type="text" autocomplete="username" value=${f.email} onInput=${set("email")} placeholder="nom@exemple.com ou 07 00 00 00 00" /><//>`}
         ${m !== "forgot" && html`<${Field} label="Mot de passe" req hint=${m === "signup" ? "8 caractères minimum" : ""}><input id="sa-pw" class="input" type="password" autocomplete=${m === "signup" ? "new-password" : "current-password"} value=${f.pw} onInput=${set("pw")} /><//>`}`}
       ${err && html`<span class="err-msg">${err}</span>`}
-      ${sent ? html`<div class="demo-note" style="background:var(--ok-soft);color:var(--ok);line-height:1.5"><b>E-mail envoyé.</b> Ouvrez le lien reçu (pensez aux courriers indésirables) pour choisir votre nouveau mot de passe.</div>`
-        : html`<${Busy} on=${busy} type="submit" cls="btn btn-j btn-block" style="height:54px">${m === "signup" ? "Créer mon compte vendeur" : m === "login" ? "Se connecter" : m === "forgot" ? "Recevoir le lien" : "Continuer"}<//>`}
-      ${m === "forgot" && html`<button type="button" class="link" style="align-self:center" onClick=${() => { setM("login"); setSent(false); setErr(""); }}>← Retour à la connexion</button>`}
+      ${asked ? html`<div class="demo-note" style="background:var(--ok-soft);color:var(--ok);line-height:1.5"><b>Demande envoyée.</b> L'administrateur de Joyau va vous envoyer un mot de passe provisoire sur votre WhatsApp. Vous pourrez ensuite vous connecter avec votre numéro.</div>`
+        : sent ? html`<div class="demo-note" style="background:var(--ok-soft);color:var(--ok);line-height:1.5"><b>E-mail envoyé.</b> Ouvrez le lien reçu (pensez aux courriers indésirables) pour choisir votre nouveau mot de passe.</div>`
+        : html`<${Busy} on=${busy} type="submit" cls="btn btn-j btn-block" style="height:54px">${m === "signup" ? "Créer mon compte vendeur" : m === "login" ? "Se connecter" : m === "forgot" ? "Envoyer" : "Continuer"}<//>`}
+      ${m === "forgot" && html`<button type="button" class="link" style="align-self:center" onClick=${() => { setM("login"); setSent(false); setAsked(false); setErr(""); }}>← Retour à la connexion</button>`}
       ${m === "signup" && html`<p class="small muted center">Déjà un compte ? <button type="button" class="link" onClick=${() => { setM("login"); setErr(""); }}>Se connecter</button></p>`}
       ${m === "login" && html`<p class="small muted center">Pas encore de compte ? <button type="button" class="link" onClick=${() => { setM("signup"); setErr(""); }}>Créer mon compte vendeur</button></p>`}
       ${m === "login" && html`<button type="button" class="link" style="align-self:center" onClick=${() => { setM("forgot"); setErr(""); }}>Mot de passe oublié ?</button>`}
@@ -1522,6 +1546,7 @@ function Product({ id }) {
       ${!act && html`<div class="row" style="justify-content:space-between"><div class="qty"><button aria-label="Diminuer la quantité" onClick=${() => setN(Math.max(1, n - 1))}>−</button><span>${n}</span><button aria-label="Augmenter la quantité" onClick=${() => setN(Math.min(maxN, n + 1))}>+</button></div><span style="text-align:right"><span class="small" style="color:var(--j-muted)">Total</span><br /><b style="font-family:var(--f-head);font-size:24px">${fmt(p.price * n)}</b></span></div>`}
       ${st && st.out ? html`<div class="btn btn-block" style="height:58px;font-size:17px;background:var(--soft);color:var(--muted);cursor:default">${st.txt}</div>`
         : html`<button class="btn btn-j btn-block" style="height:58px;font-size:16.5px;padding:0 12px" onClick=${go}><span style="display:inline-flex;flex:none"><${Icon} n="wa" s=${22} /></span>${btn}</button>`}
+      ${telNumber(shop.tel) && html`<a class="btn btn-line btn-block" style="border-color:var(--j-line);color:#0B1B3F;height:50px" href=${"tel:+" + telNumber(shop.tel)}><${Icon} n="phone" s=${19} />Appeler ${shop.name}</a>`}
       <p class="center small" style="color:var(--j-muted);margin-top:-8px">${act === "resa" ? "Réservation, paiement et arrivée à confirmer directement avec l'établissement." : act === "terrain" ? "Visite, documents et paiement à voir directement avec le vendeur." : act === "visite" ? "Visite, paiement et papiers à voir directement avec le vendeur." : act === "contact" ? "Essai, paiement et papiers à voir directement avec le vendeur." : "Paiement et livraison à convenir directement avec le vendeur."}</p>
       <button class="btn btn-line btn-block" style="border-color:var(--j-line);color:#1D4ED8" onClick=${() => shareLink(p.name, p.name + " à " + priceLabel(p) + " sur Joyau", location.origin + "/joyau?p=" + p.id)}><${Icon} n="share" s=${18} />Partager cette annonce</button>
       ${others.length > 0 && html`<div><div class="section-title" style="margin-top:8px"><h2 style="font-size:18px">Du même vendeur</h2></div><div class="pgrid">${others.map(x => html`<${ProductCard} key=${x.id} p=${x} />`)}</div></div>`}
@@ -1552,6 +1577,7 @@ function Seller({ id }) {
     </div>
     <div class="ov-body">
       ${s.description && html`<p style="line-height:1.6;color:#33405C;margin-bottom:16px">${s.description}</p>`}
+      ${s.id && s.owner !== uid() && telNumber(s.tel) && html`<a class="btn btn-line btn-block" style="border-color:var(--j-line);color:#0B1B3F;margin-bottom:16px" href=${"tel:+" + telNumber(s.tel)}><${Icon} n="phone" s=${19} />Appeler ${s.kind === "services" ? "le prestataire" : s.kind === "immobilier" ? "l'annonceur" : "la boutique"}</a>`}
       ${s.kind === "services" && (s.experience || s.zone) && html`<div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:16px">${s.experience && html`<span class="pill pill-j">${s.experience}</span>`}${s.zone && html`<span class="pill pill-j">Intervient à : ${s.zone}</span>`}</div>`}
       ${!JOYAU_MODE && s.owner && isMember() && s.owner !== uid() && html`<button class="btn btn-line btn-block" style="margin-bottom:16px" onClick=${() => push("profile", { id: s.owner })}>Voir le profil du vendeur</button>`}
       <div class="pgrid">${list.map(p => html`<${ProductCard} key=${p.id} p=${p} />`)}</div>
@@ -1641,8 +1667,8 @@ function ShopForm({ edit, kind }) {
   const k = kind || "boutique", T = KIND_TXT[k], sv = k === "services", im = k === "immobilier";
   const cur = edit ? (CACHE["my-shops"] || []).find(x => x.kind === k) : null;
   const me = S.me || {};
-  const [f, setF] = useState(cur ? { name: cur.name, whatsapp: cur.whatsapp, city: cur.city || "", description: cur.description || "", metier: cur.metier || "", zone: cur.zone || "", experience: cur.experience || "" }
-    : { name: sv ? [me.prenoms, me.nom].filter(Boolean).join(" ") : "", whatsapp: me.whatsapp || me.tel || "", city: me.ville || "", description: "", metier: "", zone: me.ville || "", experience: "" });
+  const [f, setF] = useState(cur ? { name: cur.name, whatsapp: cur.whatsapp, tel: cur.tel || "", city: cur.city || "", description: cur.description || "", metier: cur.metier || "", zone: cur.zone || "", experience: cur.experience || "" }
+    : { name: sv ? [me.prenoms, me.nom].filter(Boolean).join(" ") : "", whatsapp: me.whatsapp || me.tel || "", tel: me.tel || me.whatsapp || "", city: me.ville || "", description: "", metier: "", zone: me.ville || "", experience: "" });
   const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
   const set = k2 => e => setF(Object.assign({}, f, { [k2]: e.target.value }));
   const submit = async () => {
@@ -1650,7 +1676,7 @@ function ShopForm({ edit, kind }) {
     if (sv && !f.metier) { setErr("Choisissez votre métier."); return; }
     setBusy(true);
     try {
-      const row = { name: f.name.trim(), whatsapp: f.whatsapp.trim(), city: f.city.trim() || "Abidjan", description: f.description.trim() };
+      const row = { name: f.name.trim(), whatsapp: f.whatsapp.trim(), tel: (f.tel || "").trim(), city: f.city.trim() || "Abidjan", description: f.description.trim() };
       if (sv) Object.assign(row, { metier: f.metier, zone: f.zone.trim(), experience: f.experience.trim() });
       if (cur) await q(sb.from("shops").update(row).eq("id", cur.id)); else await q(sb.from("shops").insert(Object.assign({ owner: uid(), kind: k }, row)));
       delete CACHE["my-shops"]; UI.shopKind = k;
@@ -1665,6 +1691,7 @@ function ShopForm({ edit, kind }) {
       <${Field} label=${sv ? "Votre nom ou celui de votre entreprise" : im ? "Nom de votre agence, hôtel, résidence ou votre nom" : "Nom de la boutique"} req><input id="sh-name" class="input" value=${f.name} onInput=${set("name")} placeholder=${sv ? "Ex. Koffi Plomberie Services" : im ? "Ex. Agence Akwaba Immobilier" : "Ex. Les Délices de Rose"} /><//>
       ${sv && html`<${Field} label="Votre métier" req><select id="sh-metier" class="input" value=${f.metier} onChange=${set("metier")}><option value="">Choisir…</option>${SERVICE_CATS.map(c => html`<option key=${c} value=${c}>${c}</option>`)}</select><//>`}
       <${Field} label="Numéro WhatsApp" req hint=${sv ? "Les demandes de devis arrivent sur ce numéro." : "Les acheteurs vous écrivent sur ce numéro. Format : 07 00 00 00 00 ou avec l'indicatif."}><input id="sh-wa" class="input" inputmode="tel" value=${f.whatsapp} onInput=${set("whatsapp")} placeholder="07 00 00 00 00" /><//>
+      <${Field} label="Numéro pour les appels" hint="Affiche un bouton « Appeler » sur vos annonces. Laissez vide si vous ne souhaitez pas recevoir d'appels."><input id="sh-tel" class="input" type="tel" inputmode="tel" value=${f.tel} onInput=${set("tel")} placeholder="07 00 00 00 00" /><//>
       ${sv ? html`<${Field} label="Zone d'intervention" hint="Les communes ou quartiers où vous vous déplacez."><input id="sh-zone" class="input" value=${f.zone} onInput=${set("zone")} placeholder="Ex. Cocody, Bingerville, Riviera" /><//>
         <${Field} label="Expérience"><input id="sh-exp" class="input" value=${f.experience} onInput=${set("experience")} placeholder="Ex. 10 ans d'expérience" /><//>`
         : html`<${Field} label=${im ? "Commune" : "Ville ou quartier"}><input id="sh-city" class="input" value=${f.city} onInput=${set("city")} placeholder="Cocody" /><//>`}
@@ -1781,6 +1808,7 @@ function ServiceView({ p }) {
         <div class="row" style="gap:10px;align-items:flex-start"><span class="grow"><${Field} label="Lieu"><input id="dv-lieu" class="input" value=${lieu} onInput=${e => setLieu(e.target.value)} placeholder="Ex. Cocody Angré" /><//></span><span class="grow"><${Field} label="Date souhaitée"><input id="dv-date" class="input" value=${date} onInput=${e => setDate(e.target.value)} placeholder="Ex. samedi matin" /><//></span></div>
         ${err && html`<span class="err-msg">${err}</span>`}
         <button class="btn btn-j btn-block" style="height:56px;font-size:16px;padding:0 12px" onClick=${ask}><span style="display:inline-flex;flex:none"><${Icon} n="wa" s=${22} /></span>Demander un devis sur WhatsApp</button>
+        ${telNumber(shop.tel) && html`<a class="btn btn-line btn-block" style="border-color:var(--j-line);color:#0B1B3F;height:50px" href=${"tel:+" + telNumber(shop.tel)}><${Icon} n="phone" s=${19} />Appeler ${shop.name}</a>`}
         <span class="center small" style="color:var(--j-muted)">Votre demande arrive directement sur le WhatsApp de ${shop.name}.</span>
       </div>
       <button class="btn btn-line btn-block" style="border-color:var(--j-line);color:#1D4ED8" onClick=${() => shareLink(p.name, p.name + " sur Joyau", location.origin + "/joyau?p=" + p.id)}><${Icon} n="share" s=${18} />Partager ce service</button>
@@ -2443,16 +2471,31 @@ function AdminAll() {
   const [qq, setQ] = useState("");
   const m = useData("admin-all", () => q(sb.from("profiles").select("*").neq("status", "pending").order("created_at", { ascending: false }).limit(1000)));
   const [kind, setKind] = useState("all");
-  const list = (m.data || []).filter(x => (kind === "all" || (x.account_type || "member") === kind) && (!qq || [fullName(x), x.mail, x.eglise, x.tel].join(" ").toLowerCase().includes(qq.toLowerCase())));
+  const list = (m.data || []).filter(x => (kind === "all" || (x.account_type || "member") === kind) && (!qq || [fullName(x), x.mail, x.eglise, x.tel, x.whatsapp].join(" ").toLowerCase().includes(qq.toLowerCase())));
   const setStatus = async (x, st) => { try { await q(sb.from("profiles").update({ status: st }).eq("id", x.id)); refresh(); toast(st === "active" ? "Membre réactivé." : "Membre suspendu."); } catch (e) { fail(e); } };
   return html`<div class="col">
     <div class="search"><${Icon} n="search" s=${19} c="#63666F" /><input id="adm-q" class="input" value=${qq} onInput=${e => setQ(e.target.value)} placeholder="Nom, e-mail, église…" /></div>
     <div class="chips" style="margin:2px 0 6px">${[["all", "Tous"], ["member", "Membres Force Chrétienne"], ["seller", "Vendeurs Joyau"]].map(([k, l]) => html`<button key=${k} class=${"chip" + (kind === k ? " on" : "")} onClick=${() => setKind(k)}>${l}</button>`)}</div>
-    ${list.map(x => html`<div key=${x.id} class="list-row"><${Avatar} p=${x} size=${42} /><span class="grow" style="min-width:0"><b class="small">${fullName(x)}</b>${x.role === "admin" && html` <span class="pill pill-gold">Admin</span>`}<br /><span class="tiny muted">${x.mail} · ${x.account_type === "seller" ? "vendeur Joyau" : "membre"}${x.status === "active" ? "" : " · refusé / suspendu"}</span></span>
+    ${list.map(x => html`<div key=${x.id} class="list-row"><${Avatar} p=${x} size=${42} /><span class="grow" style="min-width:0"><b class="small">${fullName(x)}</b>${x.role === "admin" && html` <span class="pill pill-gold">Admin</span>`}<br /><span class="tiny muted">${x.mail || (x.whatsapp ? "WhatsApp " + x.whatsapp : "")} · ${x.account_type === "seller" ? "vendeur Joyau" : "membre"}${x.status === "active" ? "" : " · refusé / suspendu"}</span></span>
+      ${x.account_type === "seller" && !x.mail && html`<button class="btn btn-ghost btn-sm" onClick=${() => openSheet("tmpPw", { p: x })}>Nouveau mot de passe</button>`}
       ${x.role !== "admin" && (x.status === "active" ? html`<button class="btn btn-line btn-sm" onClick=${() => openSheet("confirm", { title: "Suspendre " + fullName(x) + " ?", text: x.account_type === "seller" ? "Il ne pourra plus ouvrir de boutique ni ajouter de produits tant que vous ne l'aurez pas réactivé." : "Il n'aura plus accès au réseau tant que vous ne l'aurez pas réactivé.", ok: "Suspendre", fn: () => setStatus(x, "refused") })}>Suspendre</button>` : html`<button class="btn btn-ghost btn-sm" onClick=${() => setStatus(x, "active")}>Réactiver</button>`)}</div>`)}
   </div>`;
 }
 
+/* Vendeur inscrit sans e-mail : mot de passe provisoire remis par l'administrateur */
+function TmpPwSheet({ p }) {
+  const [pw, setPw] = useState(""); const [busy, setBusy] = useState(false); const [err, setErr] = useState("");
+  const gen = async () => { setBusy(true); setErr(""); try { const d = await joyauAuth({ action: "reset", user_id: p.id }); setPw(d.password); } catch (e) { setErr(e.message || String(e)); } setBusy(false); };
+  const msg = "Bonjour " + (p.prenoms || "") + ", voici votre mot de passe provisoire Joyau : " + pw + "\nConnectez-vous avec votre numéro WhatsApp et ce mot de passe.";
+  return html`<${Sheet}><div class="col" style="gap:12px;padding-bottom:4px">
+    <h2 style="font-size:20px">Nouveau mot de passe</h2>
+    <p class="muted" style="line-height:1.55">${fullName(p)} s'est inscrit(e) sans e-mail${p.whatsapp ? " (WhatsApp " + p.whatsapp + ")" : ""}. Générez un mot de passe provisoire et envoyez-le sur son WhatsApp. L'ancien mot de passe ne fonctionnera plus.</p>
+    ${err && html`<span class="err-msg">${err}</span>`}
+    ${pw ? html`<div class="card center" style="font-family:var(--f-head);font-size:24px;letter-spacing:.5px;user-select:all">${pw}</div>
+        <a class="btn btn-block" style="background:#25D366;color:#fff" href=${"https://wa.me/" + waNumber(p.whatsapp || p.tel) + "?text=" + encodeURIComponent(msg)} target="_blank" rel="noopener"><${Icon} n="wa" s=${20} />Envoyer sur WhatsApp</a>`
+      : html`<${Busy} on=${busy} cls="btn btn-ink btn-block" onClick=${gen}>Générer un mot de passe provisoire<//>`}
+    <button class="btn btn-ghost btn-block" onClick=${closeSheet}>Fermer</button></div><//>`;
+}
 function ConfirmSheet({ title, text, ok, fn }) {
   const [busy, setBusy] = useState(false);
   return html`<${Sheet}><div class="col" style="gap:12px;padding-bottom:4px"><h2 style="font-size:20px">${title}</h2><p class="muted" style="line-height:1.55">${text}</p>
@@ -2503,6 +2546,7 @@ function SheetView({ s }) {
     case "wa": return html`<${WaSheet} msg=${s.msg} num=${s.num} seller=${s.seller} title=${s.title} />`;
     case "newMsg": return html`<${NewMsgSheet} />`;
     case "confirm": return html`<${ConfirmSheet} ...${s} />`;
+    case "tmpPw": return isAdmin() ? html`<${TmpPwSheet} p=${s.p} />` : null;
     case "installJoyau": return html`<${InstallJoyauSheet} />`;
     case "report": return html`<${ReportSheet} product_id=${s.product_id} shop_id=${s.shop_id} name=${s.name} />`;
     case "copy": return html`<${Sheet}><div class="col" style="gap:12px"><h2 style="font-size:19px">Copiez ce lien</h2><input id="copy-url" class="input" readonly value=${s.url} onFocus=${e => e.target.select()} /><button class="btn btn-ink btn-block" onClick=${closeSheet}>Fermer</button></div><//>`;
