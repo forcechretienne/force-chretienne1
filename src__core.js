@@ -110,7 +110,7 @@ async function signedUrl(bucket, path) { const d = await q(sb.storage.from(bucke
 /* Formats */
 function fmt(n) { return String(Math.round(n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, " ") + " FCFA"; }
 /* Prix d'une annonce Joyau : prix fixe, « à partir de » ou « sur devis » (services) */
-function priceLabel(p) { return p && p.kind === "service" ? (p.price_mode === "devis" ? "Sur devis" : p.price_mode === "des" ? "À partir de " + fmt(p.price) : fmt(p.price)) : fmt(p && p.price) + (p && p.specs && p.specs.transaction === "Location" ? " / mois" : ""); }
+function priceLabel(p) { return p && p.kind === "service" ? (p.price_mode === "devis" ? "Sur devis" : p.price_mode === "des" ? "À partir de " + fmt(p.price) : fmt(p.price)) : ((typeof immoPrice === "function" && p && immoPrice(p)) || fmt(p && p.price) + (p && p.specs && p.specs.transaction === "Location" ? " / mois" : "")); }
 function ago(d) {
   const s = (Date.now() - new Date(d).getTime()) / 1000;
   if (s < 60) return "à l'instant";

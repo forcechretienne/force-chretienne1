@@ -112,7 +112,7 @@ async function signedUrl(bucket, path) { const d = await q(sb.storage.from(bucke
 /* Formats */
 function fmt(n) { return String(Math.round(n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, " ") + " FCFA"; }
 /* Prix d'une annonce Joyau : prix fixe, « à partir de » ou « sur devis » (services) */
-function priceLabel(p) { return p && p.kind === "service" ? (p.price_mode === "devis" ? "Sur devis" : p.price_mode === "des" ? "À partir de " + fmt(p.price) : fmt(p.price)) : fmt(p && p.price) + (p && p.specs && p.specs.transaction === "Location" ? " / mois" : ""); }
+function priceLabel(p) { return p && p.kind === "service" ? (p.price_mode === "devis" ? "Sur devis" : p.price_mode === "des" ? "À partir de " + fmt(p.price) : fmt(p.price)) : ((typeof immoPrice === "function" && p && immoPrice(p)) || fmt(p && p.price) + (p && p.specs && p.specs.transaction === "Location" ? " / mois" : "")); }
 function ago(d) {
   const s = (Date.now() - new Date(d).getTime()) / 1000;
   if (s < 60) return "à l'instant";
@@ -1310,7 +1310,7 @@ function ProductCard({ p }) {
   return html`<div style="position:relative">
     <button class="pcard" style="width:100%" onClick=${() => push("product", { id: p.id })}>
       <span class="ph">${p.photo_url ? html`<img class="photo" src=${p.photo_url} alt=${p.name} loading="lazy" />` : html`<${ServiceVisual} p=${p} />`}${p.photo_url && html`<span class="cat">${p.cat === "Services" ? "Service" : p.cat}</span>`}${p.stock === 0 && stockInfo(p) && html`<span class="out-tag">${stockInfo(p).txt}</span>`}</span>
-      <span class="nm">${p.name}</span>${p.kind !== "service" && specLine(p) && html`<span class="sp">${specLine(p)}</span>`}<span class="sl">${shop.name || ""}${p.kind === "service" ? (p.zone || shop.zone ? " · " + (p.zone || shop.zone) : "") : shop.city ? " · " + shop.city : ""}</span><span class="pr">${priceLabel(p)}</span>
+      <span class="nm">${p.name}</span>${p.kind !== "service" && specLine(p) && html`<span class="sp">${specLine(p)}</span>`}<span class="sl">${shop.name || ""}${isImmo(p) ? ((p.specs || {}).commune ? " · " + p.specs.commune : shop.city ? " · " + shop.city : "") : p.kind === "service" ? (p.zone || shop.zone ? " · " + (p.zone || shop.zone) : "") : shop.city ? " · " + shop.city : ""}</span><span class="pr">${priceLabel(p)}</span>
     </button>
     <button class="fav" aria-label=${fav ? "Retirer des favoris" : "Ajouter aux favoris"} aria-pressed=${fav} onClick=${() => toggleFav(p.id)}><${Icon} n="heart" s=${17} c=${fav ? "#D62839" : "#0B1B3F"} fill=${fav ? "#D62839" : "none"} /></button>
   </div>`;
@@ -1351,11 +1351,12 @@ function JoyauTab() {
   const prods = useData("products", fetchProducts);
   const myShops = useData("my-shops", fetchMyShops);
   const all = prods.data || [];
-  const online = all.filter(p => p.kind !== "service");
+  const online = all.filter(p => p.kind !== "service" && !isImmo(p));
+  const immos = all.filter(isImmo);
   const servs = all.filter(p => p.kind === "service");
   const match = p => !qq || [p.name, p.cat, p.description, p.zone, p.shops && p.shops.name, p.shops && p.shops.city, p.shops && p.shops.metier].concat(Object.values(p.specs || {})).join(" ").toLowerCase().includes(qq);
   const inCat = (qq && cat === "Tout" ? all : online).filter(p => (cat === "Tout" || p.cat === cat) && match(p));
-  const filtering = cat !== "Tout" && cat !== "Services";
+  const filtering = cat !== "Tout" && cat !== "Services" && cat !== "Immobilier";
   const list = filtering ? applyFilters(inCat, cat, UI.jf || {}) : inCat;
   const setCat = c => { UI.jcat = c; UI.jf = {}; rerender(); };
   const searching = qq || cat !== "Tout";
@@ -1373,18 +1374,20 @@ function JoyauTab() {
         <div class="section-title"><h2>Explorer les univers</h2></div>
         <div class="bento">
           <button style="background:#D62839;color:#fff" onClick=${() => setCat("Gastronomie")}><strong>Gastronomie</strong><span class="s">Plats, jus, pâtisseries</span><img src=${IMG.attieke} alt="" /></button>
-          <button style="background:#0B1B3F;color:#fff" onClick=${() => setCat("Immobilier")}><strong>Immobilier</strong><span class="s">Terrains, maisons, hôtels et résidences</span><img src=${IMG.hotel} alt="" /></button>
+          <button style="background:#0B1B3F;color:#fff" onClick=${() => setCat("Immobilier")}><strong>Immobilier</strong><span class="s">Maisons, hôtels, résidences et terrains</span><img src=${IMG.hotel} alt="" /></button>
           <button style="background:#FFC93C;color:#0B1B3F" onClick=${() => setCat("Services")}><strong>Prestations de services</strong><span class="s">Menuiserie, plomberie, faniko…</span><img src=${IMG.outils} alt="" /></button>
           <button style="background:#EAF1FF;color:#0B1B3F" onClick=${() => setCat("Mode")}><strong>Mode</strong><span class="s">Wax, sacs, baskets</span><img src=${IMG.robe} alt="" /></button>
         </div>
         <div style="margin-top:22px"><${Slider} slides=${ADS1} sponso /></div>`}
-      ${cat === "Services" ? html`<${ServicesPane} servs=${servs.filter(match)} loading=${prods.loading && !prods.data} />` : html`
+      ${cat === "Immobilier" ? html`<${ImmoPane} items=${immos.filter(match)} loading=${prods.loading && !prods.data} />` : cat === "Services" ? html`<${ServicesPane} servs=${servs.filter(match)} loading=${prods.loading && !prods.data} />` : html`
       <div id="j-annonces" class="section-title" style="scroll-margin-top:130px"><h2>${searching ? (cat !== "Tout" ? (cat === "Services" ? "Prestations de services" : cat) : "Résultats") : "Dernières annonces"}</h2><span class="small" style="color:var(--j-muted)">${list.length} annonce${list.length > 1 ? "s" : ""}</span></div>
       ${searching && html`<button class="link" style="margin:-6px 0 12px" onClick=${() => { UI.jcat = "Tout"; UI.jq = ""; UI.jf = {}; rerender(); }}>← Revenir à l'accueil Joyau</button>`}
       ${filtering && inCat.length > 0 && html`<${FilterBar} cat=${cat} items=${inCat} />`}
       ${prods.loading && !prods.data && html`<${Loading} />`}
       <div class="pgrid">${list.map(p => html`<${ProductCard} key=${p.id} p=${p} />`)}</div>
       ${!prods.loading && !list.length && html`<${Empty} icon="store" title=${online.length ? "Aucune annonce trouvée" : "Les premières boutiques ouvrent bientôt"} text=${online.length ? "Essayez un autre mot ou une autre catégorie." : "Ouvrez votre boutique gratuitement et soyez parmi les premiers vendeurs."}>${!online.length && html`<button class="btn btn-j btn-sm" onClick=${openShop}>Ouvrir ma boutique</button>`}<//>`}
+      ${!searching && immos.length > 0 && html`<div class="section-title"><h2>Immobilier</h2><button class="link" onClick=${() => setCat("Immobilier")}>Voir tout</button></div>
+        <div class="pgrid">${immos.slice(0, isDesk() ? 5 : 4).map(p => html`<${ProductCard} key=${p.id} p=${p} />`)}</div>`}
       ${!searching && servs.length > 0 && html`<div class="section-title"><h2>Prestations de services</h2><button class="link" onClick=${() => setCat("Services")}>Voir tout</button></div>
         <div class="pgrid">${servs.slice(0, isDesk() ? 5 : 4).map(p => html`<${ProductCard} key=${p.id} p=${p} />`)}</div>`}`}
       ${!searching && html`
@@ -1416,6 +1419,7 @@ function Product({ id }) {
   if (pr.data && pr.data.kind === "service") return html`<${ServiceView} p=${pr.data} />`;
   const all = useData("products", fetchProducts);
   const [o, setO] = useState(0); const [s, setS] = useState(0); const [n, setN] = useState(1); const [ph, setPh] = useState(0); const [visite, setVisite] = useState("");
+  const [arr, setArr] = useState(""); const [dep, setDep] = useState(""); const [pers, setPers] = useState("2"); const [veut, setVeut] = useState("Visiter le terrain et recevoir les documents");
   useEffect(() => { sb.rpc("product_view", { p_id: id }).then(() => {}, () => {}); }, [id]);
   const p = pr.data;
   if (pr.loading && !p) return html`<div class="overlay j-scope"><${OvHead} title="Joyau" /><${Loading} /></div>`;
@@ -1429,17 +1433,22 @@ function Product({ id }) {
   const maxN = p.stock > 0 ? p.stock : 99;
   const lines = act === "visite" ? ["Bonjour " + shop.name + ", je suis intéressé(e) par votre annonce sur Joyau :", "", "• Bien : " + p.name, "• Prix : " + priceLabel(p)]
     : act === "contact" ? ["Bonjour " + shop.name + ", votre annonce sur Joyau m'intéresse :", "", "• Véhicule : " + p.name, "• Prix : " + priceLabel(p)]
+    : act === "resa" ? ["Bonjour " + shop.name + ", je souhaite réserver via Joyau :", "", "• " + (p.cat === "Hôtels" ? "Hôtel" : "Résidence") + " : " + p.name, "• Prix : " + priceLabel(p)]
+    : act === "terrain" ? ["Bonjour " + shop.name + ", votre terrain sur Joyau m'intéresse :", "", "• Terrain : " + p.name, "• Prix : " + priceLabel(p)]
     : ["Bonjour " + shop.name + ", je souhaite commander via Joyau :", "", "• Produit : " + p.name];
-  if (act) rows.forEach(([l, v]) => lines.push("• " + l + " : " + v));
+  if (act === "resa") rows.filter(([l]) => ["Classement", "Chambres", "Capacité", "Commune", "Quartier"].includes(l)).forEach(([l, v]) => lines.push("• " + l + " : " + v));
+  else if (act) rows.forEach(([l, v]) => lines.push("• " + l + " : " + v));
   else rows.filter(([l]) => ["Marque", "Modèle", "Stockage", "Mémoire vive (RAM)", "État", "Portion"].includes(l)).forEach(([l, v]) => lines.push("• " + l + " : " + v));
   if (opts.length) lines.push("• " + (p.opt_label || "Option") + " : " + opts[o]);
   if (sizes.length) lines.push("• " + (p.size_label || "Taille") + " : " + sizes[s]);
   if (act === "visite") lines.push(visite.trim() ? "• Visite souhaitée : " + visite.trim() : "", "", "Est-il possible d'organiser une visite ? Merci.");
   else if (act === "contact") lines.push("", "Est-il toujours disponible ? Peut-on se rencontrer pour le voir ? Merci.");
+  else if (act === "resa") lines.push("• Arrivée : " + (arr ? arr.split("-").reverse().join("/") : "à préciser"), "• Départ : " + (dep ? dep.split("-").reverse().join("/") : "à préciser"), "• Nombre de personnes : " + (pers || "à préciser"), "", "Merci de me confirmer la disponibilité et le prix total.");
+  else if (act === "terrain") lines.push("• Je souhaite : " + veut, visite.trim() ? "• Visite souhaitée : " + visite.trim() : "", "", "Merci de me recontacter.");
   else lines.push("• Quantité : " + n, "• Prix unitaire : " + fmt(p.price), "• Total : " + fmt(p.price * n), "", "Merci de me confirmer la disponibilité, le paiement et la livraison.");
   const msg = lines.filter((x, i, a) => !(x === "" && a[i - 1] === "")).join("\n");
-  const btn = act === "visite" ? "Demander une visite sur WhatsApp" : act === "contact" ? "Contacter le vendeur sur WhatsApp" : "Commander sur WhatsApp";
-  const go = () => { sb.rpc("product_click", { p_id: p.id }).then(() => {}, () => {}); openSheet("wa", { msg, num: waNumber(shop.whatsapp), seller: shop.name, title: act === "visite" ? "Votre demande de visite est prête" : act === "contact" ? "Votre message est prêt" : "" }); };
+  const btn = act === "resa" ? "Demander une réservation sur WhatsApp" : act === "terrain" ? "Demander une visite ou les documents" : act === "visite" ? "Demander une visite sur WhatsApp" : act === "contact" ? "Contacter le vendeur sur WhatsApp" : "Commander sur WhatsApp";
+  const go = () => { sb.rpc("product_click", { p_id: p.id }).then(() => {}, () => {}); openSheet("wa", { msg, num: waNumber(shop.whatsapp), seller: shop.name, title: act === "visite" ? "Votre demande de visite est prête" : act === "resa" ? "Votre demande de réservation est prête" : act === "terrain" ? "Votre demande est prête" : act === "contact" ? "Votre message est prêt" : "" }); };
   return html`<div class="overlay j-scope wide">
     <${OvHead} title=${shop.name || "Joyau"} right=${html`<button class="icon-btn" style="background:var(--j-soft)" aria-label="Partager ce produit" onClick=${() => shareLink(p.name, p.name + " à " + priceLabel(p) + " sur Joyau", location.origin + "/joyau?p=" + p.id)}><${Icon} n="share" s=${19} c="#0B1B3F" /></button><button class="icon-btn" style="background:var(--j-soft)" aria-label=${fav ? "Retirer des favoris" : "Ajouter aux favoris"} onClick=${() => toggleFav(p.id)}><${Icon} n="heart" s=${20} c=${fav ? "#D62839" : "#0B1B3F"} fill=${fav ? "#D62839" : "none"} /></button>`} />
     <div class="prod-grid"><div class="prod-ph-wrap"><div class="prod-ph" style="aspect-ratio:1/1;max-height:420px;width:100%;background:var(--j-soft);overflow:hidden;position:relative"><img src=${pics[ph] || p.photo_url} alt=${p.name} style="width:100%;height:100%;object-fit:cover;display:block" />${st && st.out && html`<span class="out-tag">${st.txt}</span>`}</div>
@@ -1454,11 +1463,16 @@ function Product({ id }) {
       ${p.description && html`<p style="line-height:1.6;color:#33405C;white-space:pre-wrap">${p.description}</p>`}
       ${opts.length > 0 && html`<div class="col" style="gap:8px"><b>${p.opt_label || "Option"} : <span style="font-weight:500">${opts[o]}</span></b><div class="row" style="flex-wrap:wrap;gap:8px">${opts.map((x, k) => html`<button key=${x} class=${"opt" + (k === o ? " on" : "")} onClick=${() => setO(k)}>${x}</button>`)}</div></div>`}
       ${sizes.length > 0 && html`<div class="col" style="gap:8px"><b>${p.size_label || "Taille"} : <span style="font-weight:500">${sizes[s]}</span></b><div class="row" style="flex-wrap:wrap;gap:8px">${sizes.map((x, k) => html`<button key=${x} class=${"opt" + (k === s ? " on" : "")} onClick=${() => setS(k)}>${x}</button>`)}</div></div>`}
+      ${act === "resa" && html`<div class="card col" style="gap:12px;border-color:var(--j-line);background:var(--j-soft)"><b style="font-family:var(--f-head);font-size:17px">Votre séjour</b>
+        <div class="row" style="gap:10px;align-items:flex-start"><span class="grow"><${Field} label="Arrivée"><input id="rs-arr" class="input" type="date" value=${arr} onInput=${e => setArr(e.target.value)} /><//></span><span class="grow"><${Field} label="Départ"><input id="rs-dep" class="input" type="date" value=${dep} onInput=${e => setDep(e.target.value)} /><//></span></div>
+        <${Field} label="Nombre de personnes"><input id="rs-pers" class="input" inputmode="numeric" value=${pers} onInput=${e => setPers(e.target.value.replace(/\D/g, ""))} /><//></div>`}
+      ${act === "terrain" && html`<div class="col" style="gap:10px"><b>Vous souhaitez</b><div class="row" style="gap:8px;flex-wrap:wrap">${["Visiter le terrain", "Recevoir les documents", "Visiter le terrain et recevoir les documents"].map(x => html`<button key=${x} class=${"opt" + (veut === x ? " on" : "")} onClick=${() => setVeut(x)}>${x === "Visiter le terrain et recevoir les documents" ? "Les deux" : x}</button>`)}</div>
+        ${veut !== "Recevoir les documents" && html`<${Field} label="Quand souhaitez-vous visiter ?"><input id="tr-visite" class="input" value=${visite} onInput=${e => setVisite(e.target.value)} placeholder="Ex. samedi matin" /><//>`}</div>`}
       ${act === "visite" && html`<${Field} label="Quand souhaitez-vous visiter ?"><input id="pv-visite" class="input" value=${visite} onInput=${e => setVisite(e.target.value)} placeholder="Ex. samedi matin" /><//>`}
       ${!act && html`<div class="row" style="justify-content:space-between"><div class="qty"><button aria-label="Diminuer la quantité" onClick=${() => setN(Math.max(1, n - 1))}>−</button><span>${n}</span><button aria-label="Augmenter la quantité" onClick=${() => setN(Math.min(maxN, n + 1))}>+</button></div><span style="text-align:right"><span class="small" style="color:var(--j-muted)">Total</span><br /><b style="font-family:var(--f-head);font-size:24px">${fmt(p.price * n)}</b></span></div>`}
       ${st && st.out ? html`<div class="btn btn-block" style="height:58px;font-size:17px;background:var(--soft);color:var(--muted);cursor:default">${st.txt}</div>`
         : html`<button class="btn btn-j btn-block" style="height:58px;font-size:16.5px;padding:0 12px" onClick=${go}><span style="display:inline-flex;flex:none"><${Icon} n="wa" s=${22} /></span>${btn}</button>`}
-      <p class="center small" style="color:var(--j-muted);margin-top:-8px">${act === "visite" ? "Visite, paiement et papiers à voir directement avec le vendeur." : act === "contact" ? "Essai, paiement et papiers à voir directement avec le vendeur." : "Paiement et livraison à convenir directement avec le vendeur."}</p>
+      <p class="center small" style="color:var(--j-muted);margin-top:-8px">${act === "resa" ? "Réservation, paiement et arrivée à confirmer directement avec l'établissement." : act === "terrain" ? "Visite, documents et paiement à voir directement avec le vendeur." : act === "visite" ? "Visite, paiement et papiers à voir directement avec le vendeur." : act === "contact" ? "Essai, paiement et papiers à voir directement avec le vendeur." : "Paiement et livraison à convenir directement avec le vendeur."}</p>
       <button class="btn btn-line btn-block" style="border-color:var(--j-line);color:#1D4ED8" onClick=${() => shareLink(p.name, p.name + " à " + priceLabel(p) + " sur Joyau", location.origin + "/joyau?p=" + p.id)}><${Icon} n="share" s=${18} />Partager cette annonce</button>
       ${others.length > 0 && html`<div><div class="section-title" style="margin-top:8px"><h2 style="font-size:18px">Du même vendeur</h2></div><div class="pgrid">${others.map(x => html`<${ProductCard} key=${x.id} p=${x} />`)}</div></div>`}
       ${p.owner !== uid() && html`<button class="link" style="align-self:center;color:#B91C1C;font-size:13.5px" onClick=${() => openSheet("report", { product_id: p.id, shop_id: p.shop_id, name: p.name })}><${Icon} n="flag" s=${15} c="#B91C1C" />Signaler cette annonce</button>`}
@@ -1484,7 +1498,7 @@ function Seller({ id }) {
     <div style="background:#1D4ED8;color:#fff;padding:22px 16px;position:relative;overflow:hidden" class="row">
       <span style="position:absolute;right:-50px;top:-70px;width:180px;height:180px;border-radius:999px;border:30px solid #2563EB"></span>
       <span class="logo-sq" style="position:relative;width:64px;height:64px;font-size:22px;background:#FFC93C;color:#0B1B3F">${initials(s.name)}</span>
-      <span class="grow" style="position:relative"><h1 style="font-size:22px">${s.name || "…"}</h1><span class="small" style="color:#DCE7FF">${s.kind === "services" ? (s.metier || "Prestataire") + (s.zone ? " · " + s.zone : "") + " · " + list.length + " service" + (list.length > 1 ? "s" : "") : (s.city || "") + " · " + list.length + " annonce" + (list.length > 1 ? "s" : "")}</span>${s.id && html`<br /><span class="small" style="display:inline-block;margin-top:6px;padding:3px 10px;border-radius:999px;background:${s.verified ? "#FFC93C" : "rgba(255,255,255,.16)"};color:${s.verified ? "#0B1B3F" : "#fff"};font-weight:700"><${SellerBadge} shop=${s} light /></span>`}</span>
+      <span class="grow" style="position:relative"><h1 style="font-size:22px">${s.name || "…"}</h1><span class="small" style="color:#DCE7FF">${s.kind === "services" ? (s.metier || "Prestataire") + (s.zone ? " · " + s.zone : "") + " · " + list.length + " service" + (list.length > 1 ? "s" : "") : s.kind === "immobilier" ? "Immobilier · " + (s.city || "") + " · " + list.length + " bien" + (list.length > 1 ? "s" : "") : (s.city || "") + " · " + list.length + " annonce" + (list.length > 1 ? "s" : "")}</span>${s.id && html`<br /><span class="small" style="display:inline-block;margin-top:6px;padding:3px 10px;border-radius:999px;background:${s.verified ? "#FFC93C" : "rgba(255,255,255,.16)"};color:${s.verified ? "#0B1B3F" : "#fff"};font-weight:700"><${SellerBadge} shop=${s} light /></span>`}</span>
     </div>
     <div class="ov-body">
       ${s.description && html`<p style="line-height:1.6;color:#33405C;margin-bottom:16px">${s.description}</p>`}
@@ -1507,6 +1521,7 @@ function Favs() {
 const fetchMyShops = () => uid() ? q(sb.from("shops").select("*").eq("owner", uid()).order("created_at")).then(a => (a || []).map(x => Object.assign({ kind: "boutique" }, x))) : Promise.resolve([]);
 const KIND_TXT = {
   boutique: { space: "Ma boutique", title: "Ma boutique Joyau", one: "boutique", the: "Votre boutique", item: "produit", items: "produits", add: "Ajouter un produit", view: "Voir ma boutique comme un acheteur", share: "Partager le lien de ma boutique", clicks: "commandes WhatsApp", empty: "Votre boutique est vide", validated: "validée", pending: "Boutique en attente de validation.", susp: "Boutique suspendue" },
+  immobilier: { space: "Immobilier", title: "Mon espace immobilier", one: "espace immobilier", the: "Votre espace immobilier", item: "bien", items: "biens", add: "Ajouter un bien", view: "Voir ma page comme un client", share: "Partager le lien de ma page", clicks: "demandes WhatsApp", empty: "Aucun bien pour l'instant", validated: "validé", pending: "Espace immobilier en attente de validation.", susp: "Espace immobilier suspendu" },
   services: { space: "Mes services", title: "Mon espace prestataire", one: "espace prestataire", the: "Votre espace prestataire", item: "service", items: "services", add: "Ajouter un service", view: "Voir ma page comme un client", share: "Partager le lien de ma page", clicks: "demandes de devis", empty: "Aucun service pour l'instant", validated: "validé", pending: "Espace prestataire en attente de validation.", susp: "Espace prestataire suspendu" }
 };
 function Shop({ kind }) {
@@ -1516,15 +1531,18 @@ function Shop({ kind }) {
   const all = shops.data || [];
   if (!all.length) return html`<${ShopChoice} />`;
   const k = kind && all.some(x => x.kind === kind) ? kind : (UI.shopKind && all.some(x => x.kind === UI.shopKind) ? UI.shopKind : all[0].kind);
-  const s = all.find(x => x.kind === k), T = KIND_TXT[k], other = k === "services" ? "boutique" : "services";
+  const s = all.find(x => x.kind === k), T = KIND_TXT[k];
+  const KINDS = ["boutique", "services", "immobilier"], mineK = KINDS.filter(x => all.some(y => y.kind === x)), missing = KINDS.filter(x => !mineK.includes(x));
+  const KC = { boutique: ["#FFC93C", "#1D4ED8", "#fff", "#4A3A10", "store"], services: ["#1D4ED8", "#FFC93C", "#0B1B3F", "#DCE7FF", "wrench"], immobilier: ["#0B1B3F", "#FFC93C", "#0B1B3F", "#C7D4F0", "building"] }[k];
+  const OFFER = { boutique: ["Vous vendez aussi des produits ?", "Ouvrez votre boutique : vos clients commandent sur WhatsApp."], services: ["Vous proposez aussi des services ?", "Ouvrez votre espace prestataire : vos clients vous demandent un devis sur WhatsApp."], immobilier: ["Vous avez des biens immobiliers ?", "Maisons à louer ou à vendre, hôtels, résidences meublées, terrains : publiez-les dans votre espace immobilier."] };
   const list = (mine.data || []).filter(p => p.shop_id === s.id);
   const views = list.reduce((a, p) => a + (p.views || 0), 0), clicks = list.reduce((a, p) => a + (p.clicks || 0), 0);
   const toggle = async p => { try { await q(sb.from("products").update({ status: p.status === "online" ? "hidden" : "online" }).eq("id", p.id)); refresh(); } catch (e) { fail(e); } };
   const setK = x => { UI.shopKind = x; rerender(); };
   return html`<div class="overlay j-scope wide">
     <${OvHead} title=${T.title} right=${html`<button class="icon-btn" style="background:var(--j-soft)" aria-label="Modifier" onClick=${() => push("shopEdit", { kind: k })}><${Icon} n="edit" s=${19} /></button>`} />
-    ${all.length > 1 && html`<div style="padding:12px 16px 0"><div class="seg">${["boutique", "services"].map(x => html`<button key=${x} class=${x === k ? "on" : ""} onClick=${() => setK(x)}>${KIND_TXT[x].space}</button>`)}</div></div>`}
-    <div style=${"padding:18px 16px;margin-top:" + (all.length > 1 ? "12px" : "0") + ";background:" + (k === "services" ? "#1D4ED8;color:#fff" : "#FFC93C")} class="row"><span class="logo-sq" style=${"width:58px;height:58px;font-size:20px;background:" + (k === "services" ? "#FFC93C;color:#0B1B3F" : "#1D4ED8")}>${k === "services" ? html`<${Icon} n="wrench" s=${28} c="#0B1B3F" />` : initials(s.name)}</span><span class="grow"><h2 style="font-size:21px">${s.name}</h2><span class="small" style=${"color:" + (k === "services" ? "#DCE7FF" : "#4A3A10")}>${k === "services" ? (s.metier || "Prestataire") + (s.zone ? " · " + s.zone : "") : s.city} · WhatsApp ${s.whatsapp}</span></span></div>
+    ${all.length > 1 && html`<div style="padding:12px 16px 0"><div class="seg">${mineK.map(x => html`<button key=${x} class=${x === k ? "on" : ""} onClick=${() => setK(x)}>${KIND_TXT[x].space}</button>`)}</div></div>`}
+    <div style=${"padding:18px 16px;margin-top:" + (all.length > 1 ? "12px" : "0") + ";background:" + KC[0] + (k === "boutique" ? "" : ";color:#fff")} class="row"><span class="logo-sq" style=${"width:58px;height:58px;font-size:20px;background:" + KC[1] + ";color:" + KC[2]}>${k === "boutique" ? initials(s.name) : html`<${Icon} n=${KC[4]} s=${28} c="#0B1B3F" />`}</span><span class="grow"><h2 style="font-size:21px">${s.name}</h2><span class="small" style=${"color:" + KC[3]}>${k === "services" ? (s.metier || "Prestataire") + (s.zone ? " · " + s.zone : "") : s.city} · WhatsApp ${s.whatsapp}</span></span></div>
     <div class="ov-body col" style="gap:16px">
       ${s.status === "pending" && html`<div class="demo-note" style="background:var(--warn-soft);color:var(--warn);line-height:1.5"><b>${T.pending}</b> L'administrateur vérifie votre ${T.one}. Ajoutez déjà vos ${T.items} : ils seront visibles dès la validation, et vous serez prévenu.</div>`}
       ${s.status === "suspended" && html`<div class="demo-note" style="background:var(--danger-soft);color:var(--danger);line-height:1.5"><b>${T.susp}</b> par l'administrateur : vos annonces ne sont plus visibles sur Joyau. Contactez ${SUPPORT} pour en savoir plus.</div>`}
@@ -1532,18 +1550,18 @@ function Shop({ kind }) {
       <div class="row" style="gap:8px"><div class="stat"><b>${list.filter(p => p.status === "online").length}</b><span>en ligne</span></div><div class="stat"><b>${views}</b><span>vues</span></div><div class="stat"><b>${clicks}</b><span>${T.clicks}</span></div></div>
       <button class="btn btn-j btn-block" onClick=${() => push("productForm", { shop: s })}><${Icon} n="plus" s=${19} w=${2.6} />${T.add}</button>
       <button class="btn btn-line btn-block" onClick=${() => push("seller", { id: s.id })}><${Icon} n="eye" s=${18} />${T.view}</button>
-      <button class="btn btn-line btn-block" onClick=${() => shareLink(s.name, (k === "services" ? "Mes services : " : "Découvrez ma boutique ") + s.name + " sur Joyau", location.origin + "/joyau?s=" + s.id)}><${Icon} n="share" s=${18} />${T.share}</button>
-      <div class="section-title" style="margin:6px 0 0"><h2 style="font-size:18px">${k === "services" ? "Mes services" : "Mes annonces"}</h2></div>
+      <button class="btn btn-line btn-block" onClick=${() => shareLink(s.name, (k === "services" ? "Mes services : " : k === "immobilier" ? "Mes biens immobiliers : " : "Découvrez ma boutique ") + s.name + " sur Joyau", location.origin + "/joyau?s=" + s.id)}><${Icon} n="share" s=${18} />${T.share}</button>
+      <div class="section-title" style="margin:6px 0 0"><h2 style="font-size:18px">${k === "services" ? "Mes services" : k === "immobilier" ? "Mes biens" : "Mes annonces"}</h2></div>
       ${list.map(p => html`<div key=${p.id} class="card row" style="border-color:var(--j-line);align-items:flex-start">
         <span style="width:68px;height:68px;border-radius:14px;background:var(--j-soft);flex:none;overflow:hidden;display:flex">${p.photo_url ? html`<img src=${p.photo_url} alt="" style="width:100%;height:100%;object-fit:cover" loading="lazy" />` : html`<${ServiceVisual} p=${p} />`}</span>
-        <span class="grow col" style="gap:4px;min-width:0"><b style="font-size:14.5px;line-height:1.3">${p.name}</b><span class="small" style="color:var(--j-muted)">${priceLabel(p)} · ${p.views} vues · ${p.clicks} ${k === "services" ? "demandes" : "commandes"}</span>
+        <span class="grow col" style="gap:4px;min-width:0"><b style="font-size:14.5px;line-height:1.3">${p.name}</b><span class="small" style="color:var(--j-muted)">${priceLabel(p)} · ${p.views} vues · ${p.clicks} ${k === "boutique" ? "commandes" : "demandes"}</span>
           <span class="row" style="gap:8px;margin-top:4px;flex-wrap:wrap"><span class=${"pill " + (p.status === "online" ? "pill-ok" : "pill-grey")}>${p.status === "online" ? "En ligne" : p.status === "hidden_admin" ? "Masqué par l'admin" : "Masqué"}</span>
             ${p.status !== "hidden_admin" && html`<button class="link" style="font-size:13px" onClick=${() => toggle(p)}>${p.status === "online" ? "Masquer" : "Remettre en ligne"}</button>`}
             <button class="link" style="font-size:13px" onClick=${() => push("productForm", { shop: s, edit: p })}>Modifier</button>
             <button class="link" style="font-size:13px;color:#B91C1C" onClick=${() => openSheet("confirm", { title: "Supprimer cette annonce ?", text: "« " + p.name + " » sera retirée de Joyau. Cette action est définitive.", ok: "Supprimer", fn: async () => { await q(sb.from("products").delete().eq("id", p.id)); toast("Annonce supprimée."); } })}>Supprimer</button></span></span>
       </div>`)}
-      ${!mine.loading && !list.length && html`<${Empty} icon=${k === "services" ? "wrench" : "store"} title=${T.empty} text=${"Ajoutez votre premier " + T.item + " : il sera visible " + (s.status === "active" ? "par tous les clients de Joyau." : "dès la validation de votre " + T.one + ".")} />`}
-      ${all.length === 1 && html`<button class="card row" style="text-align:left;border:1.5px dashed #B9C8EE;background:var(--j-soft)" onClick=${() => push("shopNew", { kind: other })}><span class="logo-sq" style="width:44px;height:44px;background:#fff"><${Icon} n=${other === "services" ? "wrench" : "store"} s=${22} c="#1D4ED8" /></span><span class="grow"><b>${other === "services" ? "Vous proposez aussi des services ?" : "Vous vendez aussi des produits ?"}</b><br /><span class="small" style="color:var(--j-muted)">${other === "services" ? "Ouvrez votre espace prestataire : vos clients vous demandent un devis sur WhatsApp." : "Ouvrez votre boutique : vos clients commandent sur WhatsApp."}</span></span><${Icon} n="plus" s=${20} c="#1D4ED8" /></button>`}
+      ${!mine.loading && !list.length && html`<${Empty} icon=${k === "services" ? "wrench" : k === "immobilier" ? "building" : "store"} title=${T.empty} text=${"Ajoutez votre premier " + T.item + " : il sera visible " + (s.status === "active" ? "par tous les clients de Joyau." : "dès la validation de votre " + T.one + ".")} />`}
+      ${missing.map(other => html`<button key=${other} class="card row" style="text-align:left;border:1.5px dashed #B9C8EE;background:var(--j-soft)" onClick=${() => push("shopNew", { kind: other })}><span class="logo-sq" style="width:44px;height:44px;background:#fff"><${Icon} n=${other === "services" ? "wrench" : other === "immobilier" ? "building" : "store"} s=${22} c="#1D4ED8" /></span><span class="grow"><b>${OFFER[other][0]}</b><br /><span class="small" style="color:var(--j-muted)">${OFFER[other][1]}</span></span><${Icon} n="plus" s=${20} c="#1D4ED8" /></button>`)}
       ${isSeller() && !JOYAU_MODE && html`<div class="row" style="padding:14px;border-radius:18px;background:#FFF7DD;align-items:flex-start"><${Shield} s=${32} /><span class="grow small" style="line-height:1.5"><b>Vous êtes membre d'une église ?</b> Rejoignez Force Chrétienne : réseau professionnel, opportunités et badge <b>Membre vérifié</b> sur votre boutique.<br /><button class="link" style="margin-top:6px" onClick=${startUpgrade}>Rejoindre Force Chrétienne</button></span></div>`}
       ${(isSeller() || JOYAU_MODE) && html`<button class="link" style="align-self:center;margin-top:4px" onClick=${async () => { await signOut(); if (!JOYAU_MODE) { S.guest = true; UI.tab = "joyau"; rerender(); } }}>Se déconnecter</button>`}
     </div>
@@ -1559,9 +1577,10 @@ function ShopChoice() {
   return html`<div class="overlay j-scope"><${OvHead} title="Vendre sur Joyau" />
     <div class="ov-body col" style="gap:14px">
       <h2 style="font-size:23px">Que proposez-vous ?</h2>
-      <p class="muted" style="margin-top:-6px;line-height:1.5">Choisissez votre activité. Vous pourrez ouvrir l'autre espace plus tard.</p>
+      <p class="muted" style="margin-top:-6px;line-height:1.5">Choisissez votre activité. Vous pourrez ouvrir les autres espaces plus tard.</p>
       <div class="sv-choice">
-        ${card("boutique", "store", "Je vends des produits", "Ouvrez votre boutique : vêtements, téléphones, plats, maisons… Les clients commandent sur votre WhatsApp.", ["Prix fixe", "Couleurs et tailles", "Commande WhatsApp"], "#fff")}
+        ${card("boutique", "store", "Je vends des produits", "Ouvrez votre boutique : vêtements, téléphones, plats, électroménager… Les clients commandent sur votre WhatsApp.", ["Prix fixe", "Couleurs et tailles", "Commande WhatsApp"], "#fff")}
+        ${card("immobilier", "building", "Je propose de l'immobilier", "Maisons à louer ou à vendre, hôtels, résidences meublées, terrains : les clients demandent une visite ou une réservation sur votre WhatsApp.", ["Jusqu'à 10 photos", "Visite ou réservation", "5 rubriques"], "#fff")}
         ${card("services", "wrench", "Je propose des services", "Créez votre espace prestataire : plomberie, couture, coiffure, cours, traiteur… Les clients vous demandent un devis sur WhatsApp.", ["Sur devis ou à partir de", "Zone d'intervention", "Photos de réalisations"], "#fff")}
       </div>
       <p class="small center" style="color:var(--j-muted)">Gratuit et sans commission. Votre espace est validé une fois par l'administrateur, puis vos annonces sont publiées instantanément.</p>
@@ -1569,7 +1588,7 @@ function ShopChoice() {
     </div></div>`;
 }
 function ShopForm({ edit, kind }) {
-  const k = kind || "boutique", T = KIND_TXT[k], sv = k === "services";
+  const k = kind || "boutique", T = KIND_TXT[k], sv = k === "services", im = k === "immobilier";
   const cur = edit ? (CACHE["my-shops"] || []).find(x => x.kind === k) : null;
   const me = S.me || {};
   const [f, setF] = useState(cur ? { name: cur.name, whatsapp: cur.whatsapp, city: cur.city || "", description: cur.description || "", metier: cur.metier || "", zone: cur.zone || "", experience: cur.experience || "" }
@@ -1586,22 +1605,22 @@ function ShopForm({ edit, kind }) {
       if (cur) await q(sb.from("shops").update(row).eq("id", cur.id)); else await q(sb.from("shops").insert(Object.assign({ owner: uid(), kind: k }, row)));
       delete CACHE["my-shops"]; UI.shopKind = k;
       if (cur) back(); else { UI.stack = UI.stack.filter(o => o.type !== "shopNew" && o.type !== "shop"); push("shop", { kind: k }); }
-      refresh(); toast(cur ? "Modifications enregistrées." : isAdmin() ? (sv ? "Votre espace prestataire est ouvert !" : "Votre boutique est ouverte !") : (sv ? "Espace prestataire créé ! Il sera visible après validation par l'administrateur." : "Boutique créée ! Elle sera visible après validation par l'administrateur."));
+      refresh(); toast(cur ? "Modifications enregistrées." : isAdmin() ? (sv ? "Votre espace prestataire est ouvert !" : im ? "Votre espace immobilier est ouvert !" : "Votre boutique est ouverte !") : (sv ? "Espace prestataire créé ! Il sera visible après validation par l'administrateur." : im ? "Espace immobilier créé ! Il sera visible après validation par l'administrateur." : "Boutique créée ! Elle sera visible après validation par l'administrateur."));
     } catch (e) { fail(e); }
     setBusy(false);
   };
-  return html`<div class="overlay j-scope"><${OvHead} title=${cur ? (sv ? "Modifier mon espace prestataire" : "Modifier ma boutique") : (sv ? "Mon espace prestataire" : "Ouvrir ma boutique")} />
+  return html`<div class="overlay j-scope"><${OvHead} title=${cur ? (sv ? "Modifier mon espace prestataire" : im ? "Modifier mon espace immobilier" : "Modifier ma boutique") : (sv ? "Mon espace prestataire" : im ? "Mon espace immobilier" : "Ouvrir ma boutique")} />
     <div class="ov-body col" style="gap:14px">
       ${!cur && html`<div style="background:#1D4ED8;color:#fff;border-radius:20px;padding:18px" class="col"><b style="font-family:var(--f-head);font-size:20px">${sv ? "Trouvez de nouveaux clients" : "Gratuit, sans commission"}</b><span class="small" style="color:#DCE7FF;line-height:1.5">${sv ? "Présentez votre métier et vos réalisations. Les clients vous demandent un devis directement sur votre WhatsApp. Votre espace est validé une fois par l'administrateur." : "L'administrateur valide votre boutique une seule fois, puis chaque produit que vous ajoutez est publié instantanément. Les commandes arrivent directement sur votre WhatsApp."}</span></div>`}
-      <${Field} label=${sv ? "Votre nom ou celui de votre entreprise" : "Nom de la boutique"} req><input id="sh-name" class="input" value=${f.name} onInput=${set("name")} placeholder=${sv ? "Ex. Koffi Plomberie Services" : "Ex. Les Délices de Rose"} /><//>
+      <${Field} label=${sv ? "Votre nom ou celui de votre entreprise" : im ? "Nom de votre agence, hôtel, résidence ou votre nom" : "Nom de la boutique"} req><input id="sh-name" class="input" value=${f.name} onInput=${set("name")} placeholder=${sv ? "Ex. Koffi Plomberie Services" : im ? "Ex. Agence Akwaba Immobilier" : "Ex. Les Délices de Rose"} /><//>
       ${sv && html`<${Field} label="Votre métier" req><select id="sh-metier" class="input" value=${f.metier} onChange=${set("metier")}><option value="">Choisir…</option>${SERVICE_CATS.map(c => html`<option key=${c} value=${c}>${c}</option>`)}</select><//>`}
       <${Field} label="Numéro WhatsApp" req hint=${sv ? "Les demandes de devis arrivent sur ce numéro." : "Les acheteurs vous écrivent sur ce numéro. Format : 07 00 00 00 00 ou avec l'indicatif."}><input id="sh-wa" class="input" inputmode="tel" value=${f.whatsapp} onInput=${set("whatsapp")} placeholder="07 00 00 00 00" /><//>
       ${sv ? html`<${Field} label="Zone d'intervention" hint="Les communes ou quartiers où vous vous déplacez."><input id="sh-zone" class="input" value=${f.zone} onInput=${set("zone")} placeholder="Ex. Cocody, Bingerville, Riviera" /><//>
         <${Field} label="Expérience"><input id="sh-exp" class="input" value=${f.experience} onInput=${set("experience")} placeholder="Ex. 10 ans d'expérience" /><//>`
-        : html`<${Field} label="Ville ou quartier"><input id="sh-city" class="input" value=${f.city} onInput=${set("city")} placeholder="Cocody" /><//>`}
-      <${Field} label="Présentation"><textarea id="sh-desc" class="input" value=${f.description} onInput=${set("description")} placeholder=${sv ? "Votre savoir-faire, vos références, vos horaires…" : "Ce que vous vendez, vos délais de livraison…"}></textarea><//>
+        : html`<${Field} label=${im ? "Commune" : "Ville ou quartier"}><input id="sh-city" class="input" value=${f.city} onInput=${set("city")} placeholder="Cocody" /><//>`}
+      <${Field} label="Présentation"><textarea id="sh-desc" class="input" value=${f.description} onInput=${set("description")} placeholder=${sv ? "Votre savoir-faire, vos références, vos horaires…" : im ? "Votre activité, vos zones, vos conditions de visite ou de réservation…" : "Ce que vous vendez, vos délais de livraison…"}></textarea><//>
       ${err && html`<span class="err-msg">${err}</span>`}
-      <${Busy} on=${busy} cls="btn btn-j btn-block" onClick=${submit}>${cur ? "Enregistrer" : sv ? "Créer mon espace prestataire" : "Ouvrir ma boutique"}<//>
+      <${Busy} on=${busy} cls="btn btn-j btn-block" onClick=${submit}>${cur ? "Enregistrer" : sv ? "Créer mon espace prestataire" : im ? "Créer mon espace immobilier" : "Ouvrir ma boutique"}<//>
     </div></div>`;
 }
 /* Formulaire d'un service */
@@ -1638,6 +1657,25 @@ function ServiceForm({ shop, edit }) {
       ${err && html`<span class="err-msg">${err}</span>`}
       <${Busy} on=${busy} cls="btn btn-j btn-block" onClick=${submit}>${edit ? "Enregistrer" : "Mettre en ligne"}<//>
     </div></div>`;
+}
+/* Rubrique « Immobilier » : 5 onglets */
+function ImmoPane({ items, loading }) {
+  const sub = UI.jimmo || "Tout";
+  const setSub = x => { UI.jimmo = x; UI.jf = {}; rerender(); };
+  const inSub = items.filter(p => sub === "Tout" || immoSub(p) === sub);
+  const list = sub === "Tout" ? inSub : applyFilters(inSub, sub, UI.jf || {});
+  const publish = () => { const sh = CACHE["my-shops"] || []; if (S.session && S.me && sh.some(x => x.kind === "immobilier")) push("shop", { kind: "immobilier" }); else if (S.session && S.me && sh.length) push("shopNew", { kind: "immobilier" }); else openShop(); };
+  return html`<div>
+    <div class="sv-hero" style="background:#0B1B3F"><span class="col" style="gap:8px;position:relative;z-index:1"><span style="align-self:flex-start;background:#FFC93C;color:#0B1B3F;font-family:var(--f-head);font-size:11px;font-weight:800;letter-spacing:1.4px;padding:5px 10px;border-radius:999px">IMMOBILIER</span><h2>Votre prochain chez-vous est ici.</h2><span style="color:#C7D4F0;font-size:14px;line-height:1.5">Louez, achetez, réservez : demandez une visite ou une réservation directement sur WhatsApp.</span></span><span class="sv-hero-ic"><${Icon} n="building" s=${54} c="#0B1B3F" /></span></div>
+    <div class="immo-tabs">${["Tout"].concat(IMMO_SUBS).map(x => { const c = x === "Tout" ? items.length : items.filter(p => immoSub(p) === x).length; return html`<button key=${x} class=${"immo-tab" + (x === sub ? " on" : "")} onClick=${() => setSub(x)}><b>${x === "Tout" ? "Tout l'immobilier" : x}</b><span>${x === "Tout" ? c + " annonce" + (c > 1 ? "s" : "") : IMMO_IC[x] + " · " + c}</span></button>`; })}</div>
+    <div class="section-title"><h2>${sub === "Tout" ? "Toutes les annonces" : sub}</h2><span class="small" style="color:var(--j-muted)">${list.length} annonce${list.length > 1 ? "s" : ""}</span></div>
+    <button class="link" style="margin:-6px 0 12px" onClick=${() => { UI.jcat = "Tout"; UI.jq = ""; UI.jf = {}; UI.jimmo = "Tout"; rerender(); }}>← Revenir à l'accueil Joyau</button>
+    ${sub !== "Tout" && inSub.length > 0 && html`<${FilterBar} cat=${sub} items=${inSub} />`}
+    ${loading && html`<${Loading} />`}
+    <div class="pgrid">${list.map(p => html`<${ProductCard} key=${p.id} p=${p} />`)}</div>
+    ${!loading && !list.length && html`<${Empty} icon="building" title=${inSub.length ? "Aucune annonce ne correspond" : "Les premières annonces arrivent"} text=${inSub.length ? "Modifiez ou effacez les filtres." : "Propriétaire, agence, hôtel ou résidence ? Publiez vos biens gratuitement."} />`}
+    <div class="row sv-cta" style="margin-top:22px;padding:16px;border-radius:20px;background:#FFF7DD;gap:12px"><span class="logo-sq" style="background:#0B1B3F"><${Icon} n="building" s=${22} c="#FFC93C" /></span><span class="grow small" style="line-height:1.45"><b>Vous avez un bien à louer ou à vendre ?</b> Maison, hôtel, résidence meublée ou terrain : publiez-le et recevez les demandes sur WhatsApp.</span><button class="btn btn-sm btn-j" onClick=${publish}>Publier mon bien</button></div>
+  </div>`;
 }
 /* Rubrique « Prestations de services » */
 function ServicesPane({ servs, loading }) {
@@ -1718,8 +1756,25 @@ const SPEC_F = {
   annee: { l: "Année", ph: "Ex. 2018", num: 1 }, km: { l: "Kilométrage", ph: "Ex. 85000", num: 1, u: " km" },
   carburant: { l: "Carburant", o: ["Essence", "Diesel", "Hybride", "Électrique"] }, boite: { l: "Boîte de vitesses", o: ["Manuelle", "Automatique"] },
   portion: { l: "Portion", ph: "Ex. 1 personne, plateau de 10" }, preparation: { l: "Délai de préparation", ph: "Ex. 2 h, commande la veille" },
-  livraison: { l: "Zone de livraison", ph: "Ex. Cocody, Plateau, Marcory" }
+  livraison: { l: "Zone de livraison", ph: "Ex. Cocody, Plateau, Marcory" },
+  /* Immobilier */
+  itype: { l: "Type de bien", o: ["Villa", "Maison basse", "Duplex", "Appartement", "Studio"] },
+  chambres: { l: "Chambres", ph: "Ex. 3", num: 1 }, sdb: { l: "Salles d'eau", ph: "Ex. 2", num: 1 },
+  caution: { l: "Caution (en mois)", ph: "Ex. 2", num: 1, u: " mois" }, avance: { l: "Avance (en mois)", ph: "Ex. 2", num: 1, u: " mois" },
+  terrain_sup: { l: "Superficie du terrain (m²)", ph: "Ex. 600", num: 1, u: " m²" },
+  equip: { l: "Équipements", multi: 1, o: ["Meublé", "Climatisation", "Parking", "Gardien", "Cuisine équipée", "Eau chaude", "Piscine", "Jardin", "Groupe électrogène", "Forage", "Wi-Fi", "Ascenseur"] },
+  etoiles: { l: "Classement", o: ["Non classé", "1 étoile", "2 étoiles", "3 étoiles", "4 étoiles", "5 étoiles"] },
+  services_h: { l: "Services", multi: 1, o: ["Piscine", "Wi-Fi", "Restaurant", "Petit-déjeuner", "Bar", "Parking", "Climatisation", "Navette aéroport", "Salle de conférence", "Plage privée"] },
+  capacite: { l: "Capacité (personnes)", ph: "Ex. 4", num: 1, u: " pers." }, sejour_min: { l: "Séjour minimum", ph: "Ex. 2 nuits" },
+  prix_mois: { l: "Prix au mois (facultatif, FCFA)", ph: "Ex. 600000", num: 1, u: " FCFA" },
+  superficie_t: { l: "Superficie", ph: "Ex. 500 m² ou 2 hectares" },
+  lotissement: { l: "Lotissement", o: ["Loti", "Non loti"] },
+  viab: { l: "Viabilisation", multi: 1, o: ["Eau", "Électricité", "Route bitumée"] },
+  prix_type: { l: "Le prix indiqué est", o: ["Prix total", "Prix au m²"] }
 };
+/* Les 5 rubriques de l'espace immobilier */
+const IMMO_SUBS = ["Maisons à louer", "Maisons à vendre", "Hôtels", "Résidences meublées", "Terrains"];
+const IMMO_IC = { "Maisons à louer": "Pour vivre au mois", "Maisons à vendre": "Devenez propriétaire", "Hôtels": "Pour vos séjours", "Résidences meublées": "Tout équipé, à la nuit", "Terrains": "Pour bâtir" };
 /* Pour chaque catégorie : champs, choix proposés à l'acheteur, type d'action */
 const CAT_SPECS = {
   "Mode": { f: ["marque", "matiere", "etat"], o1: "Couleur", o2: "Taille", ph1: "Rouge, Noir, Blanc", ph2: "S, M, L, XL ou 38, 39, 40" },
@@ -1727,6 +1782,11 @@ const CAT_SPECS = {
   "Informatique": { f: ["marque", "modele", "processeur", "ram", "stockage", "etat", "garantie"], o1: "Couleur", ph1: "Gris, Noir" },
   "Électroménager": { f: ["marque", "modele", "etat", "garantie"], o1: "Couleur", ph1: "Blanc, Inox" },
   "Immobilier": { f: ["transaction", "type", "superficie", "pieces", "commune", "quartier", "papiers"], act: "visite", one: 1 },
+  "Maisons à louer": { f: ["itype", "pieces", "chambres", "sdb", "superficie", "commune", "quartier", "caution", "avance", "equip"], act: "visite", one: 1, immo: 1, unit: " / mois", priceL: "Loyer par mois (FCFA)", out: "Déjà loué", ph: "Ex. Villa 4 pièces à Cocody Angré" },
+  "Maisons à vendre": { f: ["itype", "pieces", "chambres", "sdb", "superficie", "terrain_sup", "commune", "quartier", "papiers", "equip"], act: "visite", one: 1, immo: 1, priceL: "Prix de vente (FCFA)", out: "Vendu", ph: "Ex. Duplex 6 pièces avec piscine" },
+  "Hôtels": { f: ["etoiles", "chambres", "commune", "quartier", "services_h"], act: "resa", one: 1, immo: 1, unit: " / nuit", from: 1, priceL: "Prix de la nuit, à partir de (FCFA)", out: "Complet", ph: "Ex. Hôtel Le Baobab" },
+  "Résidences meublées": { f: ["chambres", "capacite", "sejour_min", "prix_mois", "commune", "quartier", "equip"], act: "resa", one: 1, immo: 1, unit: " / nuit", priceL: "Prix par nuit (FCFA)", out: "Indisponible", ph: "Ex. Résidence 2 chambres à Riviera" },
+  "Terrains": { f: ["superficie_t", "commune", "quartier", "papiers", "lotissement", "viab", "prix_type"], act: "terrain", one: 1, immo: 1, priceL: "Prix (FCFA)", out: "Vendu", ph: "Ex. Terrain de 500 m² à Bingerville" },
   "Auto & Moto": { f: ["marque", "modele", "annee", "km", "carburant", "boite", "etat"], act: "contact", one: 1 },
   "Gastronomie": { f: ["portion", "preparation", "livraison"], o1: "Choix", o2: "Accompagnement", ph1: "Poulet, Poisson", ph2: "Attiéké, Alloco" },
   "Beauté": { f: ["marque", "etat"], o1: "Contenance", ph1: "50 ml, 100 ml" },
@@ -1735,20 +1795,30 @@ const CAT_SPECS = {
   "Bébé": { f: ["marque", "etat"], o1: "Couleur", o2: "Âge / taille", ph1: "Bleu, Rose", ph2: "0-3 mois, 3-6 mois" }
 };
 const catSpec = c => CAT_SPECS[c] || { f: ["marque", "etat"], o1: "Couleur", o2: "Taille", ph1: "Rouge, Noir", ph2: "S, M, L" };
-function specVal(k, v) { const d = SPEC_F[k] || {}; if (v === undefined || v === null || v === "") return ""; return d.num ? String(v).replace(/\B(?=(\d{3})+(?!\d))/g, " ") + (d.u || "") : String(v); }
+/* Prix d'une annonce immobilière : « / mois », « / nuit », « à partir de », « / m² » */
+function immoPrice(p) { const C = CAT_SPECS[p.cat]; if (!C || !C.immo) return null; const suf = C.unit || (p.specs && p.specs.prix_type === "Prix au m²" ? " / m²" : ""); return (C.from ? "À partir de " : "") + fmt(p.price) + suf; }
+const isImmo = p => p.kind === "immobilier" || p.cat === "Immobilier";
+function immoSub(p) { if (p.kind === "immobilier" || IMMO_SUBS.includes(p.cat)) return p.cat; const s = p.specs || {}; return s.type === "Terrain" ? "Terrains" : s.type === "Hôtel / Résidence meublée" ? "Résidences meublées" : s.transaction === "Location" ? "Maisons à louer" : "Maisons à vendre"; }
+function specVal(k, v) { const d = SPEC_F[k] || {}; if (Array.isArray(v)) return v.join(", "); if (v === undefined || v === null || v === "") return ""; return d.num ? String(v).replace(/\B(?=(\d{3})+(?!\d))/g, " ") + (d.u || "") : String(v); }
 /* Ligne courte sous le nom du produit (carte) */
 function specLine(p) {
   const s = p.specs || {}, c = p.cat;
-  const parts = c === "Immobilier" ? [s.transaction, s.pieces && s.pieces + (+s.pieces > 1 ? " pièces" : " pièce"), s.superficie && specVal("superficie", s.superficie), s.commune]
+  const pc = n => n && n + (+n > 1 ? " pièces" : " pièce");
+  const parts = c === "Maisons à louer" || c === "Maisons à vendre" ? [s.itype, pc(s.pieces), s.superficie && specVal("superficie", s.superficie), s.commune]
+    : c === "Hôtels" ? [s.etoiles, s.chambres && s.chambres + " chambres", s.commune]
+    : c === "Résidences meublées" ? [s.chambres && s.chambres + (+s.chambres > 1 ? " chambres" : " chambre"), s.capacite && s.capacite + " pers.", s.commune]
+    : c === "Terrains" ? [s.superficie_t, s.papiers, s.commune]
+    : c === "Immobilier" ? [s.transaction, s.pieces && s.pieces + (+s.pieces > 1 ? " pièces" : " pièce"), s.superficie && specVal("superficie", s.superficie), s.commune]
     : c === "Auto & Moto" ? [s.annee, s.km && specVal("km", s.km), s.carburant, s.boite]
     : c === "Téléphones" || c === "Informatique" ? [s.stockage, s.ram && s.ram + " RAM", s.etat]
     : c === "Gastronomie" ? [s.portion] : [s.marque, s.etat];
   return parts.filter(Boolean).join(" · ");
 }
-function specRows(p) { const s = p.specs || {}; return catSpec(p.cat).f.filter(k => s[k] !== undefined && s[k] !== "").map(k => [SPEC_F[k].l.replace(" (m²)", ""), specVal(k, s[k])]); }
+function specRows(p) { const s = p.specs || {}; return catSpec(p.cat).f.filter(k => s[k] !== undefined && s[k] !== "" && !(Array.isArray(s[k]) && !s[k].length)).map(k => [SPEC_F[k].l.replace(/ \((m²|en mois|personnes|facultatif, FCFA)\)/, ""), specVal(k, s[k])]); }
 /* Disponibilité (stock) */
 function stockInfo(p) {
   const one = catSpec(p.cat).one;
+  if (p.stock === 0 && catSpec(p.cat).out) return { out: true, txt: catSpec(p.cat).out };
   if (p.stock === 0) return { out: true, txt: one ? (p.cat === "Immobilier" && (p.specs || {}).transaction === "Location" ? "Déjà loué" : "Vendu") : "Rupture de stock" };
   if (!one && p.stock > 0 && p.stock <= 5) return { low: true, txt: "Plus que " + p.stock + " disponible" + (p.stock > 1 ? "s" : "") };
   if (!one && p.stock > 5) return { txt: "En stock" };
@@ -1768,6 +1838,13 @@ function applyFilters(list, cat, F) {
     if (F.type && s.type !== F.type) return false;
     if (F.commune && (s.commune || (p.shops || {}).city || "").toLowerCase() !== F.commune.toLowerCase()) return false;
     if (F.carburant && s.carburant !== F.carburant) return false;
+    if (F.itype && s.itype !== F.itype) return false;
+    if (F.papiers && s.papiers !== F.papiers) return false;
+    if (F.etoiles && s.etoiles !== F.etoiles) return false;
+    if (F.lotissement && s.lotissement !== F.lotissement) return false;
+    if (F.pieces && !(+s.pieces >= +F.pieces)) return false;
+    if (F.chambres && !(+s.chambres >= +F.chambres)) return false;
+    if (F.equip && !([].concat(s.equip || [], s.services_h || []).includes(F.equip))) return false;
     if (F.dispo && p.stock === 0) return false;
     return true;
   });
@@ -1783,7 +1860,7 @@ function FilterBar({ cat, items }) {
   const spec = catSpec(cat), has = k => spec.f.includes(k);
   const marques = uniq(items.map(p => (p.specs || {}).marque));
   const tailles = cat === "Mode" ? uniq([].concat.apply([], items.map(p => p.sizes || []))) : [];
-  const communes = cat === "Immobilier" ? uniq(items.map(p => (p.specs || {}).commune)) : [];
+  const communes = cat === "Immobilier" || IMMO_SUBS.includes(cat) ? uniq(items.map(p => (p.specs || {}).commune)) : [];
   const n = Object.keys(F).filter(k => F[k] && k !== "tri").length;
   const sel = (k, label, opts) => html`<label class="jf-f"><span>${label}</span><select class="input" value=${F[k] || ""} onChange=${e => set(k, e.target.value)}><option value="">Tous</option>${opts.map(o => html`<option key=${o} value=${o}>${o}</option>`)}</select></label>`;
   return html`<div class="jf">
@@ -1801,6 +1878,14 @@ function FilterBar({ cat, items }) {
       ${cat === "Immobilier" && sel("type", "Type de bien", SPEC_F.type.o)}
       ${communes.length > 0 && sel("commune", "Commune", communes)}
       ${cat === "Auto & Moto" && sel("carburant", "Carburant", SPEC_F.carburant.o)}
+      ${has("itype") && sel("itype", "Type de bien", SPEC_F.itype.o)}
+      ${has("pieces") && sel("pieces", "Pièces (minimum)", ["1", "2", "3", "4", "5", "6"])}
+      ${has("chambres") && sel("chambres", "Chambres (minimum)", ["1", "2", "3", "4", "5"])}
+      ${has("etoiles") && sel("etoiles", "Classement", SPEC_F.etoiles.o)}
+      ${has("papiers") && sel("papiers", "Papiers", SPEC_F.papiers.o)}
+      ${has("lotissement") && sel("lotissement", "Lotissement", SPEC_F.lotissement.o)}
+      ${has("equip") && sel("equip", "Équipement", SPEC_F.equip.o)}
+      ${has("services_h") && sel("equip", "Service", SPEC_F.services_h.o)}
       <label class="jf-f jf-check"><input type="checkbox" checked=${!!F.dispo} onChange=${e => set("dispo", e.target.checked)} /><span>Disponible uniquement</span></label>
       ${n > 0 && html`<button class="link" style="align-self:end;padding:10px 0" onClick=${() => { UI.jf = { tri: F.tri }; rerender(); }}>Effacer les filtres</button>`}
     </div>`}
@@ -1811,13 +1896,15 @@ function FilterBar({ cat, items }) {
 function ProductForm({ shop, edit }) {
   if (shop && shop.kind === "services") return html`<${ServiceForm} shop=${shop} edit=${edit} />`;
   const e0 = edit || {};
-  const [f, setF] = useState({ name: e0.name || "", cat: e0.cat && e0.cat !== "Services" ? e0.cat : "Mode", price: e0.price ? String(e0.price) : "", description: e0.description || "", opts: (e0.opts || []).join(", "), sizes: (e0.sizes || []).join(", "), stock: e0.stock === null || e0.stock === undefined ? "" : String(e0.stock) });
+  const immo = shop && shop.kind === "immobilier", maxX = immo ? 9 : 4;
+  const [f, setF] = useState({ name: e0.name || "", cat: e0.cat && e0.cat !== "Services" ? e0.cat : immo ? IMMO_SUBS[0] : "Mode", price: e0.price ? String(e0.price) : "", description: e0.description || "", opts: (e0.opts || []).join(", "), sizes: (e0.sizes || []).join(", "), stock: e0.stock === null || e0.stock === undefined ? "" : String(e0.stock) });
   const [sp, setSp] = useState(Object.assign({}, e0.specs || {}));
   const [photo, setPhoto] = useState(null); const [prev, setPrev] = useState(e0.photo_url || "");
   const [extra, setExtra] = useState((e0.photos || []).map(u => ({ url: u })));
   const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
   const set = k => e => setF(Object.assign({}, f, { [k]: e.target.value }));
   const setS = k => e => setSp(Object.assign({}, sp, { [k]: e.target.value }));
+  const togS = (k, o) => { const a = Array.isArray(sp[k]) ? sp[k] : []; setSp(Object.assign({}, sp, { [k]: a.includes(o) ? a.filter(x => x !== o) : a.concat([o]) })); };
   const split = s => s.split(",").map(x => x.trim()).filter(Boolean);
   const C = catSpec(f.cat);
   const loc = f.cat === "Immobilier" && sp.transaction === "Location";
@@ -1830,28 +1917,28 @@ function ProductForm({ shop, edit }) {
       const photo_url = photo ? publicUrl("products", await uploadFile("products", photo, "produit")) : e0.photo_url;
       const photos = [];
       for (const x of extra) photos.push(x.blob ? publicUrl("products", await uploadFile("products", x.blob, "produit")) : x.url);
-      const specs = {}; C.f.forEach(k => { const v = String(sp[k] || "").trim(); if (v) specs[k] = SPEC_F[k].num ? (v.match(/\d[\d\s.]*/) || [""])[0].replace(/[\s.]/g, "") : v; if (specs[k] === "") delete specs[k]; });
+      const specs = {}; C.f.forEach(k => { if (SPEC_F[k].multi) { if (Array.isArray(sp[k]) && sp[k].length) specs[k] = sp[k]; return; } const v = String(sp[k] || "").trim(); if (v) specs[k] = SPEC_F[k].num ? (v.match(/\d[\d\s.]*/) || [""])[0].replace(/[\s.]/g, "") : v; if (specs[k] === "") delete specs[k]; });
       const opts = C.o1 ? split(f.opts) : [], sizes = C.o2 ? split(f.sizes) : [];
       const stock = C.one ? (f.stock === "0" ? 0 : null) : (String(f.stock).trim() === "" ? null : Math.max(0, parseInt(String(f.stock).replace(/\D/g, ""), 10) || 0));
       const row = { name: f.name.trim(), cat: f.cat, price, description: f.description.trim(), photo_url, photos, specs, stock, opt_label: opts.length ? C.o1 : "", opts, size_label: sizes.length ? C.o2 : "", sizes };
       if (edit) await q(sb.from("products").update(row).eq("id", edit.id));
       else await q(sb.from("products").insert(Object.assign({ shop_id: shop.id, owner: uid() }, row)));
-      back(); refresh(); toast(edit ? "Annonce mise à jour." : shop.status && shop.status !== "active" ? "Produit enregistré : il sera visible dès la validation de votre boutique." : "Produit en ligne sur Joyau.");
+      back(); refresh(); toast(edit ? "Annonce mise à jour." : shop.status && shop.status !== "active" ? "Annonce enregistrée : elle sera visible dès la validation de votre " + (immo ? "espace immobilier." : "boutique.") : "Annonce en ligne sur Joyau.");
     } catch (x) { fail(x); }
     setBusy(false);
   };
-  const field = k => { const d = SPEC_F[k]; return html`<${Field} key=${k} label=${d.l} req=${k === "transaction"}>${d.o ? html`<select id=${"sp-" + k} class="input" value=${sp[k] || ""} onChange=${setS(k)}><option value="">Choisir…</option>${d.o.map(o => html`<option key=${o} value=${o}>${o}</option>`)}</select>` : html`<input id=${"sp-" + k} class="input" inputmode=${d.num ? "numeric" : "text"} value=${sp[k] || ""} onInput=${setS(k)} placeholder=${d.ph || ""} />`}<//>`; };
+  const field = k => { const d = SPEC_F[k]; if (d.multi) return html`<div key=${k} class="field pf-wide"><label>${d.l}</label><div class="row" style="gap:8px;flex-wrap:wrap">${d.o.map(o => html`<button type="button" key=${o} class=${"opt" + ((sp[k] || []).includes(o) ? " on" : "")} onClick=${() => togS(k, o)}>${o}</button>`)}</div></div>`; return html`<${Field} key=${k} label=${d.l} req=${k === "transaction"}>${d.o ? html`<select id=${"sp-" + k} class="input" value=${sp[k] || ""} onChange=${setS(k)}><option value="">Choisir…</option>${d.o.map(o => html`<option key=${o} value=${o}>${o}</option>`)}</select>` : html`<input id=${"sp-" + k} class="input" inputmode=${d.num ? "numeric" : "text"} value=${sp[k] || ""} onInput=${setS(k)} placeholder=${d.ph || ""} />`}<//>`; };
   return html`<div class="overlay j-scope"><${OvHead} title=${edit ? "Modifier l'annonce" : "Nouvelle annonce"} />
     <div class="ov-body col" style="gap:14px">
-      <${Field} label="Catégorie" req><select id="pp-cat" class="input" value=${f.cat} onChange=${set("cat")}>${CATS.slice(1).filter(c => c !== "Services").map(c => html`<option key=${c} value=${c}>${c}</option>`)}</select><//>
+      <${Field} label=${immo ? "Type d'annonce" : "Catégorie"} req><select id="pp-cat" class="input" value=${f.cat} onChange=${set("cat")}>${(immo ? IMMO_SUBS : CATS.slice(1).filter(c => c !== "Services" && (c !== "Immobilier" || f.cat === "Immobilier"))).map(c => html`<option key=${c} value=${c}>${c}</option>`)}</select><//>
       <${Field} label="Photo principale" req><${Upload} id="pf-photo" icon="photo" label="Ajouter une photo" sub="Lumière naturelle, fond simple" preview=${prev} max=${1200} onFile=${(b, u) => { setPhoto(b); setPrev(u); }} /><//>
-      <${Field} label="Autres photos" hint="Jusqu'à 4 photos de plus : autres angles, détails, intérieur…">
+      <${Field} label="Autres photos" hint=${immo ? "Jusqu'à 9 photos de plus : chaque pièce, l'extérieur, la vue, le terrain…" : "Jusqu'à 4 photos de plus : autres angles, détails, intérieur…"}>
         <div class="sv-thumbs">${extra.map((x, i) => html`<span key=${i} class="sv-thumb"><img src=${x.blob ? x.prev : x.url} alt=${"Photo " + (i + 2)} /><button type="button" aria-label="Retirer cette photo" onClick=${() => setExtra(extra.filter((_, j) => j !== i))}><${Icon} n="close" s=${14} /></button></span>`)}
-        ${extra.length < 4 && html`<${Upload} key=${"up" + extra.length} id=${"pf-extra-" + extra.length} icon="plus" label="Ajouter une photo" sub=${extra.length + " / 4"} max=${1200} onFile=${(b, u) => setExtra(extra.concat([{ blob: b, prev: u }]))} />`}</div><//>
-      <${Field} label="Nom de l'annonce" req><input id="pp-name" class="input" value=${f.name} onInput=${set("name")} placeholder=${f.cat === "Immobilier" ? "Ex. Villa 4 pièces avec piscine" : f.cat === "Auto & Moto" ? "Ex. Toyota Corolla 2018" : f.cat === "Téléphones" ? "Ex. Samsung Galaxy A54" : f.cat === "Gastronomie" ? "Ex. Poulet braisé + attiéké" : "Ex. Robe wax cintrée"} /><//>
-      <${Field} label=${loc ? "Loyer par mois (FCFA)" : "Prix (FCFA)"} req><input id="pp-price" class="input" inputmode="numeric" value=${f.price} onInput=${set("price")} placeholder=${loc ? "Ex. 350000" : "Ex. 5000"} /><//>
+        ${extra.length < maxX && html`<${Upload} key=${"up" + extra.length} id=${"pf-extra-" + extra.length} icon="plus" label="Ajouter une photo" sub=${extra.length + " / " + maxX} max=${1200} onFile=${(b, u) => setExtra(extra.concat([{ blob: b, prev: u }]))} />`}</div><//>
+      <${Field} label="Nom de l'annonce" req><input id="pp-name" class="input" value=${f.name} onInput=${set("name")} placeholder=${C.ph ? C.ph : f.cat === "Immobilier" ? "Ex. Villa 4 pièces avec piscine" : f.cat === "Auto & Moto" ? "Ex. Toyota Corolla 2018" : f.cat === "Téléphones" ? "Ex. Samsung Galaxy A54" : f.cat === "Gastronomie" ? "Ex. Poulet braisé + attiéké" : "Ex. Robe wax cintrée"} /><//>
+      <${Field} label=${C.priceL || (loc ? "Loyer par mois (FCFA)" : "Prix (FCFA)")} req><input id="pp-price" class="input" inputmode="numeric" value=${f.price} onInput=${set("price")} placeholder=${loc ? "Ex. 350000" : "Ex. 5000"} /><//>
       <div class="card col" style="gap:12px;border-color:var(--j-line);background:var(--j-soft)">
-        <b>Fiche technique · ${f.cat}</b>
+        <b>${immo ? "Caractéristiques · " : "Fiche technique · "}${f.cat}</b>
         <div class="pf-grid">${C.f.map(field)}</div>
       </div>
       ${(C.o1 || C.o2) && html`<div class="card col" style="gap:12px;border-color:var(--j-line)">
@@ -1860,7 +1947,7 @@ function ProductForm({ shop, edit }) {
         ${C.o2 && html`<${Field} label=${C.o2}><input id="pp-sizes" class="input" value=${f.sizes} onInput=${set("sizes")} placeholder=${C.ph2} /><//>`}
         <span class="tiny" style="color:var(--j-muted)">Séparez les valeurs par des virgules. L'acheteur choisit et son choix part dans le message WhatsApp.</span>
       </div>`}
-      ${C.one ? html`<${Field} label="Disponibilité"><div class="seg"><button type="button" class=${f.stock !== "0" ? "on" : ""} onClick=${() => setF(Object.assign({}, f, { stock: "" }))}>Disponible</button><button type="button" class=${f.stock === "0" ? "on" : ""} onClick=${() => setF(Object.assign({}, f, { stock: "0" }))}>${loc ? "Déjà loué" : "Vendu"}</button></div><//>`
+      ${C.one ? html`<${Field} label="Disponibilité"><div class="seg"><button type="button" class=${f.stock !== "0" ? "on" : ""} onClick=${() => setF(Object.assign({}, f, { stock: "" }))}>Disponible</button><button type="button" class=${f.stock === "0" ? "on" : ""} onClick=${() => setF(Object.assign({}, f, { stock: "0" }))}>${C.out || (loc ? "Déjà loué" : "Vendu")}</button></div><//>`
         : html`<${Field} label="Quantité en stock" hint="Facultatif. À 0, l'annonce affiche « Rupture de stock ». Laissez vide si vous ne suivez pas le stock."><input id="pp-stock" class="input" inputmode="numeric" value=${f.stock} onInput=${set("stock")} placeholder="Ex. 10" /><//>`}
       <${Field} label="Description"><textarea id="pp-desc" class="input" value=${f.description} onInput=${set("description")} placeholder="Tous les détails utiles à l'acheteur…"></textarea><//>
       ${err && html`<span class="err-msg">${err}</span>`}
@@ -2172,7 +2259,7 @@ function AdminShops() {
   const done = async r => { try { await q(sb.from("reports").update({ status: "done" }).eq("id", r.id)); toast("Signalement traité."); refresh(); } catch (e) { fail(e); } };
   const all = sh.data || [], pend = all.filter(x => x.status === "pending"), others = all.filter(x => x.status !== "pending"), reps = rp.data || [];
   const who = x => { const p = x.profiles || {}; return html`<span class="tiny muted" style="line-height:1.5">${p.nom ? fullName(p) + " · " : ""}${p.account_type === "seller" ? "Vendeur Joyau" : "Membre Force Chrétienne"}${x.verified ? " (vérifié)" : ""}<br />WhatsApp ${x.whatsapp}${p.mail ? " · " + p.mail : ""}</span>`; };
-  const head = x => html`<span class="row"><span class="logo-sq" style="width:44px;height:44px;background:#1D4ED8">${initials(x.name)}</span><span class="grow" style="min-width:0"><b>${x.name}</b> <span class="pill pill-j">${x.kind === "services" ? "Prestataire" + (x.metier ? " · " + x.metier : "") : "Boutique"}</span><br /><span class="small muted">${x.kind === "services" ? (x.zone || x.city || "") : (x.city || "")} · ${ago(x.created_at)}</span></span></span>`;
+  const head = x => html`<span class="row"><span class="logo-sq" style="width:44px;height:44px;background:#1D4ED8">${initials(x.name)}</span><span class="grow" style="min-width:0"><b>${x.name}</b> <span class="pill pill-j">${x.kind === "services" ? "Prestataire" + (x.metier ? " · " + x.metier : "") : x.kind === "immobilier" ? "Immobilier" : "Boutique"}</span><br /><span class="small muted">${x.kind === "services" ? (x.zone || x.city || "") : (x.city || "")} · ${ago(x.created_at)}</span></span></span>`;
   return html`<div class="col" style="gap:10px">
     <div class="section-title" style="margin:4px 0 0"><h2 style="font-size:17px">À valider (${pend.length})</h2></div>
     <p class="small muted" style="margin-top:-4px">Une boutique validée publie ensuite ses produits instantanément.</p>
@@ -2186,7 +2273,7 @@ function AdminShops() {
       <span class="row" style="gap:8px">${(r.product_id || r.shop_id) && html`<button class="btn btn-line btn-sm grow" onClick=${() => r.product_id ? push("product", { id: r.product_id }) : push("seller", { id: r.shop_id })}>Voir</button>`}<button class="btn btn-ghost btn-sm grow" onClick=${() => done(r)}>Marquer traité</button></span></div>`)}
     ${!rp.loading && !reps.length && html`<span class="small muted">Aucun signalement ouvert.</span>`}
     <div class="section-title" style="margin:14px 0 0"><h2 style="font-size:17px">Toutes les boutiques (${others.length})</h2></div>
-    ${others.map(x => html`<div key=${x.id} class="list-row"><span class="grow col" style="min-width:0;gap:2px"><b class="small">${x.name} <span class="pill pill-j">${x.kind === "services" ? "Prestataire" : "Boutique"}</span> <span class=${"pill " + (x.status === "active" ? "pill-ok" : "pill-grey")}>${x.status === "active" ? "En ligne" : "Suspendue"}</span></b>${who(x)}</span>
+    ${others.map(x => html`<div key=${x.id} class="list-row"><span class="grow col" style="min-width:0;gap:2px"><b class="small">${x.name} <span class="pill pill-j">${x.kind === "services" ? "Prestataire" : x.kind === "immobilier" ? "Immobilier" : "Boutique"}</span> <span class=${"pill " + (x.status === "active" ? "pill-ok" : "pill-grey")}>${x.status === "active" ? "En ligne" : "Suspendue"}</span></b>${who(x)}</span>
       ${x.status === "active" ? html`<button class="btn btn-line btn-sm" onClick=${() => openSheet("confirm", { title: "Suspendre « " + x.name + " » ?", text: "La boutique et tous ses produits disparaissent de Joyau jusqu'à sa réactivation. Le vendeur est prévenu.", ok: "Suspendre", fn: () => setStatus(x, "suspended") })}>Suspendre</button>` : html`<button class="btn btn-ghost btn-sm" onClick=${() => setStatus(x, "active")}>Réactiver</button>`}</div>`)}
   </div>`;
 }

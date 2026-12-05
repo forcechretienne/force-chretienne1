@@ -1014,5 +1014,43 @@ exception when duplicate_object then null; end $$;
 create index if not exists products_cat_idx on public.products(cat, status);
 
 
+-- ---------------------------------------------------------------------
+-- 18. Joyau : espace immobilier (maisons à louer, maisons à vendre, hôtels, résidences meublées, terrains)
+-- ---------------------------------------------------------------------
+alter table public.shops drop constraint if exists shops_kind_chk;
+alter table public.shops add constraint shops_kind_chk check (kind in ('boutique','services','immobilier'));
+alter table public.products drop constraint if exists products_kind_chk;
+alter table public.products add constraint products_kind_chk check (kind in ('produit','service','immobilier'));
+
+create or replace function public.products_kind() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  select case s.kind when 'services' then 'service' when 'immobilier' then 'immobilier' else 'produit' end into new.kind from public.shops s where s.id = new.shop_id;
+  if new.kind <> 'service' then new.price_mode := 'fixe'; end if;
+  if new.price_mode = 'devis' then new.price := 0; end if;
+  return new;
+end $$;
+
+create or replace function public.on_shop_status() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare v_what text; v_e text;
+begin
+  v_what := case new.kind when 'services' then 'Votre espace prestataire' when 'immobilier' then 'Votre espace immobilier' else 'Votre boutique' end;
+  v_e := case when new.kind = 'boutique' then 'e' else '' end;
+  if tg_op = 'INSERT' then
+    if new.status = 'pending' then
+      perform public.notify_admins(case new.kind when 'services' then 'Nouveau prestataire Joyau à valider : « ' when 'immobilier' then 'Nouvel espace immobilier Joyau à valider : « ' else 'Nouvelle boutique Joyau à valider : « ' end || new.name || ' » (' || coalesce(nullif(new.metier, ''), new.city, '') || ').');
+    end if;
+  elsif new.status <> old.status then
+    if new.status = 'active' then
+      perform public.notify(new.owner, 'joyau', v_what || ' « ' || new.name || ' » est validé' || v_e || ' : vos annonces sont maintenant visibles sur Joyau.', 'shop');
+    elsif new.status = 'suspended' then
+      perform public.notify(new.owner, 'joyau', v_what || ' « ' || new.name || ' » a été suspendu' || v_e || '. Contactez le service client Joyau pour en savoir plus.', 'shop');
+    end if;
+  end if;
+  return new;
+end $$;
+
+
 -- Fin. Vérification : la requête suivante doit afficher les deux e-mails administrateurs.
 select email as administrateurs from public.admin_emails;
