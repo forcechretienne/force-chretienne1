@@ -1052,5 +1052,39 @@ begin
 end $$;
 
 
+-- ---------------------------------------------------------------------
+-- 19. Joyau : mises en avant payantes (« Le top des ventes », « Recommandé pour vous »)
+-- ---------------------------------------------------------------------
+create table if not exists public.featured (
+  id uuid primary key default gen_random_uuid(),
+  slot text not null check (slot in ('top','reco')),
+  product_id uuid not null references public.products(id) on delete cascade,
+  position integer not null default 0,
+  ends_at date,
+  created_at timestamptz not null default now(),
+  unique (slot, product_id)
+);
+alter table public.featured enable row level security;
+drop policy if exists "mises en avant publiques" on public.featured;
+create policy "mises en avant publiques" on public.featured for select using (true);
+drop policy if exists "gerer les mises en avant" on public.featured;
+create policy "gerer les mises en avant" on public.featured for all using (public.is_admin()) with check (public.is_admin());
+grant select on public.featured to anon, authenticated;
+grant insert, update, delete on public.featured to authenticated;
+
+-- 5 articles au maximum par bannière
+create or replace function public.featured_limit() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if (select count(*) from public.featured where slot = new.slot) >= 5 then
+    raise exception 'Cette bannière contient déjà 5 articles.';
+  end if;
+  return new;
+end $$;
+drop trigger if exists trg_featured_limit on public.featured;
+create trigger trg_featured_limit before insert on public.featured
+for each row execute function public.featured_limit();
+
+
 -- Fin. Vérification : la requête suivante doit afficher les deux e-mails administrateurs.
 select email as administrateurs from public.admin_emails;

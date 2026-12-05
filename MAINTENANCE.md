@@ -47,6 +47,10 @@ Application web mobile (PWA) : Force Chrétienne (réseau social des professionn
 - 5 rubriques (products.cat) : Maisons à louer, Maisons à vendre, Hôtels, Résidences meublées, Terrains. Champs, prix (« / mois », « / nuit », « à partir de », « / m² ») et action (visite, réservation, visite ou documents) dans CAT_SPECS.
 - Jusqu'à 10 photos par bien. Rubrique « Immobilier » dans Joyau avec un onglet par type et des filtres adaptés.
 
+## Joyau : mises en avant payantes
+- Deux bannières gérées par l'administrateur (Espace admin → Mises en avant) : « Le top des ventes » (après « Explorer les univers ») et « Recommandé pour vous » (avant « Acheter en 3 gestes »). 5 articles maximum chacune (table featured), ordre réglable, date de fin de la période payée.
+- Un article expiré, masqué, supprimé ou en rupture n'apparaît plus ; une bannière vide est masquée.
+
 ## Fichiers
 - **Sources à modifier** : `src__core.js` (socle, cache, icônes, composants), `src__auth.js` (comptes, inscription, adhésion), `src__social.js` (fil, réseau, profils, messagerie, notifications), `src__opps.js` (emplois, services, affaires), `src__joyau.js` (marketplace, boutiques), `src__main.js` (profil, admin, navigation, installation), `src__app.css` (styles), `tpl__index.html`, `tpl__joyau.html`, `tpl__sw.js`, `img__*.svg` (illustrations).
 - **Fichiers générés** (ne pas modifier à la main) : `app.js`, `app.css`, `index.html`, `joyau.html`, `sw.js` → produits par `python3 build.py`.

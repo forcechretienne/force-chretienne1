@@ -310,6 +310,9 @@ textarea.input { height: auto; min-height: 110px; padding: 12px 14px; resize: ve
 .immo-tab.on { background: #0B1B3F; border-color: #0B1B3F; color: #fff; }
 .immo-tab.on span { color: #FFC93C; }
 .pf-wide { grid-column: 1 / -1; }
+.feat .section-title { margin-bottom: 0; }
+.feat .slide h3 { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.feat .slide .art img { object-fit: cover; }
 .sv-cta { flex-wrap: wrap; }
 .sv-cta .grow { flex: 1 1 200px; }
 .sv-cta .btn { flex: 1 1 100%; }

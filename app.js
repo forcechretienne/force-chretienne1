@@ -1142,7 +1142,8 @@ const PROD_SEL = "*, shops(id,name,city,whatsapp,owner,verified,status,kind,meti
 const fetchProducts = () => q(sb.from("products").select(PROD_SEL).eq("status", "online").order("created_at", { ascending: false }).limit(300));
 
 function runAct(a) {
-  if (a.shop) openShop();
+  if (a.product) push("product", { id: a.product });
+  else if (a.shop) openShop();
   else if (a.cat) { UI.jcat = a.cat; rerender(); setTimeout(() => { const el = document.getElementById("j-annonces"); if (el) el.scrollIntoView({ behavior: "smooth" }); }, 40); }
 }
 /* Vendre sur Joyau : ouvert à tous (compte vendeur), la boutique est validée par l'administrateur */
@@ -1285,7 +1286,7 @@ function Slider({ slides, sponso }) {
         <span class="deco1" style=${"background:" + x.d1}></span><span class="deco2" style=${"border:2px solid " + x.d2}></span>
         <div class="txt"><span class="tag" style=${"background:" + x.tagBg + ";color:" + x.tagFg}>${x.tag}</span><h3>${x.title}</h3><span style=${"font-size:13px;line-height:1.4;color:" + x.sub}>${x.text}</span>
           <button class="go" tabindex=${k === i ? 0 : -1} style=${"background:" + x.goBg + ";color:" + x.goFg} onClick=${() => runAct(x.act)}>${x.go} →</button></div>
-        <div class="art"><span class="tile" style=${"transform:rotate(" + (k % 2 ? 5 : -6) + "deg)"}><img src=${IMG[x.img]} alt="" /></span></div>
+        <div class="art"><span class="tile" style=${"transform:rotate(" + (k % 2 ? 5 : -6) + "deg)"}><img src=${x.src || IMG[x.img]} alt="" /></span></div>
       </div>`)}
     </div>
     ${sponso && html`<span class="sponso">SPONSORISÉ</span>`}
@@ -1303,6 +1304,23 @@ function ServiceVisual({ p, big }) {
     <span class="tile" style=${"background:" + tile}><${Icon} n="wrench" s=${big ? 54 : 30} c=${tile === "#FFC93C" ? "#0B1B3F" : "#fff"} /></span>
     <b>${p.cat}</b>
   </span>`;
+}
+/* Bannières « Le top des ventes » et « Recommandé pour vous » : 5 articles choisis par l'administrateur */
+const FEAT_SEL = "id,slot,position,ends_at,product_id,products(" + "id,name,price,photo_url,kind,price_mode,cat,specs,stock,status,shops(name,city))";
+const fetchFeatured = () => q(sb.from("featured").select(FEAT_SEL).order("position").order("created_at"));
+const FEAT_COLORS = [["#0B1B3F", "#fff", "#C7D4F0", "#1D4ED8", "#3B82F6", "#FFC93C", "#0B1B3F", "#fff", "#0B1B3F"], ["#D62839", "#fff", "#FFE4E7", "#E8475A", "#FFC93C", "#FFC93C", "#0B1B3F", "#0B1B3F", "#fff"], ["#1D4ED8", "#fff", "#DCE7FF", "#2563EB", "#FFC93C", "#FFC93C", "#0B1B3F", "#fff", "#1D4ED8"], ["#FFC93C", "#0B1B3F", "#4A3A10", "#FFD96B", "#1D4ED8", "#0B1B3F", "#fff", "#1D4ED8", "#fff"], ["#EAF1FF", "#0B1B3F", "#33405C", "#DBE6FF", "#1D4ED8", "#1D4ED8", "#fff", "#0B1B3F", "#fff"]];
+function featLive(rows, slot) {
+  const today = new Date().toISOString().slice(0, 10);
+  return (rows || []).filter(r => r.slot === slot && r.products && r.products.status === "online" && r.products.stock !== 0 && (!r.ends_at || r.ends_at >= today)).slice(0, 5);
+}
+function FeatSlider({ slot, title }) {
+  const fd = useData("featured", fetchFeatured);
+  const items = featLive(fd.data, slot);
+  if (!items.length) return null;
+  const tag = slot === "top" ? "LE TOP DES VENTES" : "RECOMMANDÉ POUR VOUS";
+  const slides = items.map((r, k) => { const p = r.products, c = FEAT_COLORS[k % FEAT_COLORS.length], sh = p.shops || {};
+    return { tag, title: p.name, text: priceLabel(p) + (sh.name ? " · " + sh.name : ""), src: p.photo_url || "", img: "sac", bg: c[0], fg: c[1], sub: c[2], d1: c[3], d2: c[4], tagBg: c[5], tagFg: c[6], goBg: c[7], goFg: c[8], go: "Voir l'article", act: { product: p.id } }; });
+  return html`<div class="feat"><div class="section-title"><h2>${title}</h2></div><${Slider} key=${slot + items.length} slides=${slides} /></div>`;
 }
 function ProductCard({ p }) {
   const fav = getFavs().includes(p.id);
@@ -1378,6 +1396,7 @@ function JoyauTab() {
           <button style="background:#FFC93C;color:#0B1B3F" onClick=${() => setCat("Services")}><strong>Prestations de services</strong><span class="s">Menuiserie, plomberie, faniko…</span><img src=${IMG.outils} alt="" /></button>
           <button style="background:#EAF1FF;color:#0B1B3F" onClick=${() => setCat("Mode")}><strong>Mode</strong><span class="s">Wax, sacs, baskets</span><img src=${IMG.robe} alt="" /></button>
         </div>
+        <${FeatSlider} slot="top" title="Le top des ventes" />
         <div style="margin-top:22px"><${Slider} slides=${ADS1} sponso /></div>`}
       ${cat === "Immobilier" ? html`<${ImmoPane} items=${immos.filter(match)} loading=${prods.loading && !prods.data} />` : cat === "Services" ? html`<${ServicesPane} servs=${servs.filter(match)} loading=${prods.loading && !prods.data} />` : html`
       <div id="j-annonces" class="section-title" style="scroll-margin-top:130px"><h2>${searching ? (cat !== "Tout" ? (cat === "Services" ? "Prestations de services" : cat) : "Résultats") : "Dernières annonces"}</h2><span class="small" style="color:var(--j-muted)">${list.length} annonce${list.length > 1 ? "s" : ""}</span></div>
@@ -1391,7 +1410,7 @@ function JoyauTab() {
       ${!searching && servs.length > 0 && html`<div class="section-title"><h2>Prestations de services</h2><button class="link" onClick=${() => setCat("Services")}>Voir tout</button></div>
         <div class="pgrid">${servs.slice(0, isDesk() ? 5 : 4).map(p => html`<${ProductCard} key=${p.id} p=${p} />`)}</div>`}`}
       ${!searching && html`
-        <div style="margin-top:26px"><${Slider} slides=${ADS2} sponso /></div>
+        <${FeatSlider} slot="reco" title="Recommandé pour vous" />
         <div class="section-title"><h2>Acheter en 3 gestes</h2></div>
         <div class="steps">
           <div class="step" style="border-left:4px solid #D62839"><b class="n" style="color:#D62839">01</b><span><b>Trouvez</b><br /><span class="small" style="color:var(--j-muted)">Cherchez ou parcourez les univers, de la mode à la gastronomie.</span></span></div>
@@ -2207,8 +2226,8 @@ function Admin() {
       <div class="row" style="gap:8px"><div class="stat"><b>${st.members || 0}</b><span>membres</span></div><div class="stat"><b>${st.pending || 0}</b><span>adhésions</span></div><div class="stat"><b>${st.jobs_pending || 0}</b><span>offres à valider</span></div></div>
       <div class="row" style="gap:8px"><div class="stat"><b>${st.shops || 0}</b><span>boutiques</span></div><div class="stat"><b>${st.shops_pending || 0}</b><span>boutiques à valider</span></div><div class="stat"><b>${st.products || 0}</b><span>annonces Joyau</span></div></div>
       <div class="row" style="gap:8px"><div class="stat"><b>${st.sellers || 0}</b><span>vendeurs Joyau</span></div><div class="stat"><b>${st.reports || 0}</b><span>signalements</span></div></div>
-      <div class="seg seg-wrap">${[["members", "Adhésions"], ["jobs", "Emplois"], ["shops", "Boutiques" + (st.shops_pending || st.reports ? " •" : "")], ["joyau", "Annonces"], ["all", "Comptes"]].map(([k, l]) => html`<button key=${k} class=${t === k ? "on" : ""} onClick=${() => setT(k)}>${l}</button>`)}</div>
-      ${t === "members" ? html`<${AdminMembers} />` : t === "jobs" ? html`<${AdminJobs} />` : t === "shops" ? html`<${AdminShops} />` : t === "joyau" ? html`<${AdminJoyau} />` : html`<${AdminAll} />`}
+      <div class="seg seg-wrap">${[["members", "Adhésions"], ["jobs", "Emplois"], ["shops", "Boutiques" + (st.shops_pending || st.reports ? " •" : "")], ["joyau", "Annonces"], ["feat", "Mises en avant"], ["all", "Comptes"]].map(([k, l]) => html`<button key=${k} class=${t === k ? "on" : ""} onClick=${() => setT(k)}>${l}</button>`)}</div>
+      ${t === "members" ? html`<${AdminMembers} />` : t === "jobs" ? html`<${AdminJobs} />` : t === "shops" ? html`<${AdminShops} />` : t === "joyau" ? html`<${AdminJoyau} />` : t === "feat" ? html`<${AdminFeatured} />` : html`<${AdminAll} />`}
     </div></div>`;
 }
 function Candidate({ k }) {
@@ -2242,6 +2261,50 @@ function AdminJobs() {
     ${(j.data || []).map(x => html`<div key=${x.id} class="card col" style="gap:8px"><b>${x.title}</b><span class="small muted">${x.company} · ${x.place} · ${x.contract} · ${x.salary}</span><p class="small" style="line-height:1.5;white-space:pre-wrap">${x.description}</p><span class="tiny muted">Proposée par ${fullName(x.a)} · ${ago(x.created_at)}</span>
       <span class="row" style="gap:8px"><button class="btn btn-gold btn-sm grow" onClick=${() => decide(x, "online")}>Publier</button><button class="btn btn-danger btn-sm grow" onClick=${() => decide(x, "refused")}>Refuser</button></span></div>`)}
     ${!j.loading && !(j.data || []).length && html`<${Empty} icon="brief" title="Aucune offre à valider" />`}</div>`;
+}
+/* Mises en avant payantes : « Le top des ventes » et « Recommandé pour vous » (5 articles chacune) */
+function AdminFeatured() {
+  const fd = useData("featured", fetchFeatured);
+  const all = useData("admin-feat-products", () => q(sb.from("products").select("id,name,price,photo_url,kind,price_mode,cat,specs,stock,status,views,clicks,shops(name,city)").eq("status", "online").order("created_at", { ascending: false }).limit(500)));
+  const [qq, setQ] = useState({ top: "", reco: "" }); const [end, setEnd] = useState({ top: "", reco: "" });
+  const rows = fd.data || [], today = new Date().toISOString().slice(0, 10);
+  const stat = id => (all.data || []).find(p => p.id === id) || {};
+  const add = async (slot, p) => { try { const n = rows.filter(r => r.slot === slot).length; await q(sb.from("featured").insert({ slot, product_id: p.id, position: n, ends_at: end[slot] || null })); setQ(Object.assign({}, qq, { [slot]: "" })); toast("« " + p.name + " » ajouté."); refresh(); } catch (e) { fail(e); } };
+  const del = async r => { try { await q(sb.from("featured").delete().eq("id", r.id)); toast("Article retiré de la bannière."); refresh(); } catch (e) { fail(e); } };
+  const setDate = async (r, d) => { try { await q(sb.from("featured").update({ ends_at: d || null }).eq("id", r.id)); refresh(); } catch (e) { fail(e); } };
+  const move = async (list, i, dir) => { const j = i + dir; if (j < 0 || j >= list.length) return; try { await q(sb.from("featured").update({ position: j }).eq("id", list[i].id)); await q(sb.from("featured").update({ position: i }).eq("id", list[j].id)); refresh(); } catch (e) { fail(e); } };
+  const box = (slot, label, where) => {
+    const list = rows.filter(r => r.slot === slot);
+    const ql = qq[slot].toLowerCase().trim();
+    const found = ql.length >= 2 ? (all.data || []).filter(p => !list.some(r => r.product_id === p.id) && [p.name, p.cat, p.shops && p.shops.name].join(" ").toLowerCase().includes(ql)).slice(0, 8) : [];
+    return html`<div class="card col" style="gap:10px">
+      <div class="row" style="justify-content:space-between"><b style="font-family:var(--f-head);font-size:17px">${label}</b><span class=${"pill " + (list.length >= 5 ? "pill-warn" : "pill-grey")}>${list.length} / 5</span></div>
+      <span class="small muted" style="margin-top:-6px">${where}</span>
+      ${list.map((r, i) => { const p = r.products || {}, s = stat(r.product_id), exp = r.ends_at && r.ends_at < today, off = !r.products || p.status !== "online" || p.stock === 0;
+        return html`<div key=${r.id} class="list-row" style="align-items:flex-start">
+          <span style="width:52px;height:52px;border-radius:12px;background:var(--j-soft);overflow:hidden;flex:none;display:flex">${p.photo_url ? html`<img src=${p.photo_url} alt="" style="width:100%;height:100%;object-fit:cover" />` : p.kind === "service" ? html`<${ServiceVisual} p=${p} />` : ""}</span>
+          <span class="grow col" style="gap:4px;min-width:0"><b class="small">${i + 1}. ${p.name || "Article supprimé"}</b><span class="tiny muted">${p.name ? priceLabel(p) + " · " + ((p.shops || {}).name || "") : ""}${s.views !== undefined ? " · " + s.views + " vues · " + s.clicks + " clics WhatsApp" : ""}</span>
+            ${(exp || off) && html`<span class="pill pill-warn" style="align-self:flex-start">${exp ? "Période terminée : n'apparaît plus" : "Article indisponible : n'apparaît pas"}</span>`}
+            <label class="row tiny muted" style="gap:6px">Jusqu'au <input type="date" class="input" style="height:34px;width:auto;font-size:13px;padding:0 8px" value=${r.ends_at || ""} onChange=${e => setDate(r, e.target.value)} /></label></span>
+          <span class="col" style="gap:4px"><button class="icon-btn" style="width:32px;height:32px" aria-label="Monter" disabled=${i === 0} onClick=${() => move(list, i, -1)}><span style="display:inline-flex;transform:rotate(90deg)"><${Icon} n="back" s=${16} /></span></button><button class="icon-btn" style="width:32px;height:32px" aria-label="Descendre" disabled=${i === list.length - 1} onClick=${() => move(list, i, 1)}><span style="display:inline-flex;transform:rotate(-90deg)"><${Icon} n="back" s=${16} /></span></button></span>
+          <button class="btn btn-danger btn-sm" onClick=${() => del(r)}>Retirer</button>
+        </div>`; })}
+      ${!list.length && html`<span class="small muted">Aucun article : la bannière est masquée sur Joyau.</span>`}
+      ${list.length < 5 && html`<div class="col" style="gap:8px;margin-top:4px">
+        <div class="row" style="gap:8px;flex-wrap:wrap"><div class="search grow" style="min-width:200px"><${Icon} n="search" s=${18} c="#63666F" /><input id=${"ft-q-" + slot} class="input" value=${qq[slot]} onInput=${e => setQ(Object.assign({}, qq, { [slot]: e.target.value }))} placeholder="Chercher un article à ajouter…" /></div>
+          <label class="row small muted" style="gap:6px">Jusqu'au <input id=${"ft-end-" + slot} type="date" class="input" style="height:44px;width:auto" value=${end[slot]} onChange=${e => setEnd(Object.assign({}, end, { [slot]: e.target.value }))} /></label></div>
+        ${found.map(p => html`<button key=${p.id} class="list-row" style="width:100%;border-left:0;border-right:0;border-top:0;background:none;text-align:left" onClick=${() => add(slot, p)}>
+          <span style="width:40px;height:40px;border-radius:10px;background:var(--j-soft);overflow:hidden;flex:none;display:flex">${p.photo_url ? html`<img src=${p.photo_url} alt="" style="width:100%;height:100%;object-fit:cover" />` : ""}</span>
+          <span class="grow" style="min-width:0"><b class="small">${p.name}</b><br /><span class="tiny muted">${priceLabel(p)} · ${(p.shops || {}).name || ""}</span></span><span class="pill pill-j">+ Ajouter</span></button>`)}
+        ${ql.length >= 2 && !found.length && html`<span class="small muted">Aucun article trouvé.</span>`}
+      </div>`}
+    </div>`;
+  };
+  return html`<div class="col" style="gap:14px">
+    <p class="small muted">Choisissez les articles mis en avant (5 au maximum par bannière). Indiquez la date de fin de la période payée : l'article sort automatiquement de la bannière après cette date.</p>
+    ${box("top", "Le top des ventes", "Grande bannière après « Explorer les univers ».")}
+    ${box("reco", "Recommandé pour vous", "Bannière juste avant « Acheter en 3 gestes ».")}
+  </div>`;
 }
 function AdminJoyau() {
   const p = useData("admin-products", () => q(sb.from("products").select("*, shops(name)").order("created_at", { ascending: false }).limit(300)));

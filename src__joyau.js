@@ -23,7 +23,8 @@ const PROD_SEL = "*, shops(id,name,city,whatsapp,owner,verified,status,kind,meti
 const fetchProducts = () => q(sb.from("products").select(PROD_SEL).eq("status", "online").order("created_at", { ascending: false }).limit(300));
 
 function runAct(a) {
-  if (a.shop) openShop();
+  if (a.product) push("product", { id: a.product });
+  else if (a.shop) openShop();
   else if (a.cat) { UI.jcat = a.cat; rerender(); setTimeout(() => { const el = document.getElementById("j-annonces"); if (el) el.scrollIntoView({ behavior: "smooth" }); }, 40); }
 }
 /* Vendre sur Joyau : ouvert à tous (compte vendeur), la boutique est validée par l'administrateur */
@@ -166,7 +167,7 @@ function Slider({ slides, sponso }) {
         <span class="deco1" style=${"background:" + x.d1}></span><span class="deco2" style=${"border:2px solid " + x.d2}></span>
         <div class="txt"><span class="tag" style=${"background:" + x.tagBg + ";color:" + x.tagFg}>${x.tag}</span><h3>${x.title}</h3><span style=${"font-size:13px;line-height:1.4;color:" + x.sub}>${x.text}</span>
           <button class="go" tabindex=${k === i ? 0 : -1} style=${"background:" + x.goBg + ";color:" + x.goFg} onClick=${() => runAct(x.act)}>${x.go} →</button></div>
-        <div class="art"><span class="tile" style=${"transform:rotate(" + (k % 2 ? 5 : -6) + "deg)"}><img src=${IMG[x.img]} alt="" /></span></div>
+        <div class="art"><span class="tile" style=${"transform:rotate(" + (k % 2 ? 5 : -6) + "deg)"}><img src=${x.src || IMG[x.img]} alt="" /></span></div>
       </div>`)}
     </div>
     ${sponso && html`<span class="sponso">SPONSORISÉ</span>`}
@@ -184,6 +185,23 @@ function ServiceVisual({ p, big }) {
     <span class="tile" style=${"background:" + tile}><${Icon} n="wrench" s=${big ? 54 : 30} c=${tile === "#FFC93C" ? "#0B1B3F" : "#fff"} /></span>
     <b>${p.cat}</b>
   </span>`;
+}
+/* Bannières « Le top des ventes » et « Recommandé pour vous » : 5 articles choisis par l'administrateur */
+const FEAT_SEL = "id,slot,position,ends_at,product_id,products(" + "id,name,price,photo_url,kind,price_mode,cat,specs,stock,status,shops(name,city))";
+const fetchFeatured = () => q(sb.from("featured").select(FEAT_SEL).order("position").order("created_at"));
+const FEAT_COLORS = [["#0B1B3F", "#fff", "#C7D4F0", "#1D4ED8", "#3B82F6", "#FFC93C", "#0B1B3F", "#fff", "#0B1B3F"], ["#D62839", "#fff", "#FFE4E7", "#E8475A", "#FFC93C", "#FFC93C", "#0B1B3F", "#0B1B3F", "#fff"], ["#1D4ED8", "#fff", "#DCE7FF", "#2563EB", "#FFC93C", "#FFC93C", "#0B1B3F", "#fff", "#1D4ED8"], ["#FFC93C", "#0B1B3F", "#4A3A10", "#FFD96B", "#1D4ED8", "#0B1B3F", "#fff", "#1D4ED8", "#fff"], ["#EAF1FF", "#0B1B3F", "#33405C", "#DBE6FF", "#1D4ED8", "#1D4ED8", "#fff", "#0B1B3F", "#fff"]];
+function featLive(rows, slot) {
+  const today = new Date().toISOString().slice(0, 10);
+  return (rows || []).filter(r => r.slot === slot && r.products && r.products.status === "online" && r.products.stock !== 0 && (!r.ends_at || r.ends_at >= today)).slice(0, 5);
+}
+function FeatSlider({ slot, title }) {
+  const fd = useData("featured", fetchFeatured);
+  const items = featLive(fd.data, slot);
+  if (!items.length) return null;
+  const tag = slot === "top" ? "LE TOP DES VENTES" : "RECOMMANDÉ POUR VOUS";
+  const slides = items.map((r, k) => { const p = r.products, c = FEAT_COLORS[k % FEAT_COLORS.length], sh = p.shops || {};
+    return { tag, title: p.name, text: priceLabel(p) + (sh.name ? " · " + sh.name : ""), src: p.photo_url || "", img: "sac", bg: c[0], fg: c[1], sub: c[2], d1: c[3], d2: c[4], tagBg: c[5], tagFg: c[6], goBg: c[7], goFg: c[8], go: "Voir l'article", act: { product: p.id } }; });
+  return html`<div class="feat"><div class="section-title"><h2>${title}</h2></div><${Slider} key=${slot + items.length} slides=${slides} /></div>`;
 }
 function ProductCard({ p }) {
   const fav = getFavs().includes(p.id);
@@ -259,6 +277,7 @@ function JoyauTab() {
           <button style="background:#FFC93C;color:#0B1B3F" onClick=${() => setCat("Services")}><strong>Prestations de services</strong><span class="s">Menuiserie, plomberie, faniko…</span><img src=${IMG.outils} alt="" /></button>
           <button style="background:#EAF1FF;color:#0B1B3F" onClick=${() => setCat("Mode")}><strong>Mode</strong><span class="s">Wax, sacs, baskets</span><img src=${IMG.robe} alt="" /></button>
         </div>
+        <${FeatSlider} slot="top" title="Le top des ventes" />
         <div style="margin-top:22px"><${Slider} slides=${ADS1} sponso /></div>`}
       ${cat === "Immobilier" ? html`<${ImmoPane} items=${immos.filter(match)} loading=${prods.loading && !prods.data} />` : cat === "Services" ? html`<${ServicesPane} servs=${servs.filter(match)} loading=${prods.loading && !prods.data} />` : html`
       <div id="j-annonces" class="section-title" style="scroll-margin-top:130px"><h2>${searching ? (cat !== "Tout" ? (cat === "Services" ? "Prestations de services" : cat) : "Résultats") : "Dernières annonces"}</h2><span class="small" style="color:var(--j-muted)">${list.length} annonce${list.length > 1 ? "s" : ""}</span></div>
@@ -272,7 +291,7 @@ function JoyauTab() {
       ${!searching && servs.length > 0 && html`<div class="section-title"><h2>Prestations de services</h2><button class="link" onClick=${() => setCat("Services")}>Voir tout</button></div>
         <div class="pgrid">${servs.slice(0, isDesk() ? 5 : 4).map(p => html`<${ProductCard} key=${p.id} p=${p} />`)}</div>`}`}
       ${!searching && html`
-        <div style="margin-top:26px"><${Slider} slides=${ADS2} sponso /></div>
+        <${FeatSlider} slot="reco" title="Recommandé pour vous" />
         <div class="section-title"><h2>Acheter en 3 gestes</h2></div>
         <div class="steps">
           <div class="step" style="border-left:4px solid #D62839"><b class="n" style="color:#D62839">01</b><span><b>Trouvez</b><br /><span class="small" style="color:var(--j-muted)">Cherchez ou parcourez les univers, de la mode à la gastronomie.</span></span></div>
