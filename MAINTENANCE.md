@@ -86,3 +86,8 @@ Couleurs : Force Chrétienne = blanc, gris anthracite #23262D, or brillant ; Joy
 
 ## Prestations de services : photos
 - Jusqu'à 5 photos facultatives par service (réalisations). Sans photo, le visuel du métier s'affiche.
+
+## Rubrique Mode (genre puis type)
+- Genre : Femme, Homme, Enfant. Type : Vêtements, Tenues traditionnelles, Chaussures, Sacs & maroquinerie, Accessoires, Pagnes & tissus, Sport (5 premiers pour Enfant).
+- Stockés dans products.specs (genre, tmode) : aucune modification de la base. Obligatoires à la publication dans Mode ; les tailles proposées s'adaptent au type.
+- Les anciennes annonces Mode sans genre restent visibles dans « Toute la mode ».

@@ -1431,7 +1431,7 @@ function JoyauTab() {
   const inCat = (qq && cat === "Tout" ? all : online).filter(p => (cat === "Tout" || p.cat === cat) && match(p));
   const filtering = cat !== "Tout" && cat !== "Services" && cat !== "Immobilier";
   const list = filtering ? applyFilters(inCat, cat, UI.jf || {}) : inCat;
-  const setCat = c => { UI.jcat = c; UI.jf = {}; rerender(); };
+  const setCat = c => { UI.jcat = c; UI.jf = {}; UI.jmg = "Tout"; UI.jmt = "Tout"; rerender(); };
   const searching = qq || cat !== "Tout";
   const shopsMap = {};
   online.forEach(p => { if (p.shops) { const s = shopsMap[p.shops.id] || (shopsMap[p.shops.id] = { shop: p.shops, items: [] }); if (s.items.length < 2) s.items.push(p); } });
@@ -1452,7 +1452,7 @@ function JoyauTab() {
           <button style="background:#EAF1FF;color:#0B1B3F" onClick=${() => setCat("Mode")}><strong>Mode</strong><span class="s">Wax, sacs, baskets</span><img src=${IMG.robe} alt="" /></button>
         </div>
         <${FeatSlider} slot="top" title="Le top des ventes" />`}
-      ${cat === "Immobilier" ? html`<${ImmoPane} items=${immos.filter(match)} loading=${prods.loading && !prods.data} />` : cat === "Services" ? html`<${ServicesPane} servs=${servs.filter(match)} loading=${prods.loading && !prods.data} />` : html`
+      ${cat === "Immobilier" ? html`<${ImmoPane} items=${immos.filter(match)} loading=${prods.loading && !prods.data} />` : cat === "Mode" ? html`<${ModePane} items=${inCat} loading=${prods.loading && !prods.data} />` : cat === "Services" ? html`<${ServicesPane} servs=${servs.filter(match)} loading=${prods.loading && !prods.data} />` : html`
       <div id="j-annonces" class="section-title" style="scroll-margin-top:130px"><h2>${searching ? (cat !== "Tout" ? (cat === "Services" ? "Prestations de services" : cat) : "Résultats") : "Dernières annonces"}</h2><span class="small" style="color:var(--j-muted)">${list.length} annonce${list.length > 1 ? "s" : ""}</span></div>
       ${searching && html`<button class="link" style="margin:-6px 0 12px" onClick=${() => { UI.jcat = "Tout"; UI.jq = ""; UI.jf = {}; rerender(); }}>← Revenir à l'accueil Joyau</button>`}
       ${filtering && inCat.length > 0 && html`<${FilterBar} cat=${cat} items=${inCat} />`}
@@ -1760,6 +1760,28 @@ function ImmoPane({ items, loading }) {
     <div class="row sv-cta" style="margin-top:22px;padding:16px;border-radius:20px;background:#FFF7DD;gap:12px"><span class="logo-sq" style="background:#0B1B3F"><${Icon} n="building" s=${22} c="#FFC93C" /></span><span class="grow small" style="line-height:1.45"><b>Vous avez un bien à louer ou à vendre ?</b> Maison, hôtel, résidence meublée ou terrain : publiez-le et recevez les demandes sur WhatsApp.</span><button class="btn btn-sm btn-j" onClick=${publish}>Publier mon bien</button></div>
   </div>`;
 }
+/* Rubrique « Mode » : Femme / Homme / Enfant puis type d'article */
+function ModePane({ items, loading }) {
+  const g = UI.jmg || "Tout", t = UI.jmt || "Tout";
+  const setG = x => { UI.jmg = x; UI.jmt = "Tout"; UI.jf = {}; rerender(); };
+  const setT = x => { UI.jmt = x; rerender(); };
+  const inG = items.filter(p => g === "Tout" || (p.specs || {}).genre === g);
+  const inT = inG.filter(p => t === "Tout" || (p.specs || {}).tmode === t);
+  const list = applyFilters(inT, "Mode", UI.jf || {});
+  const types = g === "Tout" ? [] : modeTypes(g);
+  return html`<div>
+    <div class="sv-hero sv-hero-mode" style="background:#D62839"><span class="col" style="gap:8px;position:relative;z-index:1"><span style="align-self:flex-start;background:#FFC93C;color:#0B1B3F;font-family:var(--f-head);font-size:11px;font-weight:800;letter-spacing:1.4px;padding:5px 10px;border-radius:999px">MODE</span><h2>Habillez-vous chez les créateurs d'ici.</h2><span style="color:#FFE4E7;font-size:14px;line-height:1.5">Femme, homme, enfant : vêtements, chaussures, sacs et pagnes. Commandez directement sur WhatsApp.</span></span><span class="sv-hero-ic" style="overflow:hidden"><img src=${IMG.robe} alt="" style="width:100%;height:100%;object-fit:cover" /></span></div>
+    <div class="immo-tabs">${["Tout"].concat(MODE_GENRES).map(x => { const c = x === "Tout" ? items.length : items.filter(p => (p.specs || {}).genre === x).length; return html`<button key=${x} class=${"immo-tab" + (x === g ? " on" : "")} onClick=${() => setG(x)}><b>${x === "Tout" ? "Toute la mode" : "Mode " + x.toLowerCase()}</b><span>${c} annonce${c > 1 ? "s" : ""}</span></button>`; })}</div>
+    ${types.length > 0 && html`<div class="chips" style="margin-top:10px">${["Tout"].concat(types).map(x => { const c = x === "Tout" ? inG.length : inG.filter(p => (p.specs || {}).tmode === x).length; return html`<button key=${x} class=${"chip" + (x === t ? " on" : "")} title=${x === "Tout" ? "" : MODE_HINT[g][x]} onClick=${() => setT(x)}>${x === "Tout" ? "Tous les articles" : x}${c ? " · " + c : ""}</button>`; })}</div>`}
+    <div class="section-title"><h2>${g === "Tout" ? "Toute la mode" : t === "Tout" ? "Mode " + g.toLowerCase() : t + " · " + g}</h2><span class="small" style="color:var(--j-muted)">${list.length} annonce${list.length > 1 ? "s" : ""}</span></div>
+    ${g !== "Tout" && t !== "Tout" && MODE_HINT[g][t] && html`<p class="small" style="color:var(--j-muted);margin:-8px 0 10px">${MODE_HINT[g][t]}</p>`}
+    <button class="link" style="margin:-6px 0 12px" onClick=${() => { UI.jcat = "Tout"; UI.jq = ""; UI.jf = {}; UI.jmg = "Tout"; UI.jmt = "Tout"; rerender(); }}>← Revenir à l'accueil Joyau</button>
+    ${inT.length > 0 && html`<${FilterBar} cat="Mode" items=${inT} />`}
+    ${loading && html`<${Loading} />`}
+    <div class="pgrid">${list.map(p => html`<${ProductCard} key=${p.id} p=${p} />`)}</div>
+    ${!loading && !list.length && html`<${Empty} icon="store" title=${inT.length ? "Aucune annonce ne correspond" : "Pas encore d'annonce ici"} text=${inT.length ? "Modifiez ou effacez les filtres." : "Vous vendez de la mode ? Publiez vos articles gratuitement."}>${!inT.length && html`<button class="btn btn-j btn-sm" onClick=${openShop}>Vendre sur Joyau</button>`}<//>`}
+  </div>`;
+}
 /* Rubrique « Prestations de services » */
 function ServicesPane({ servs, loading }) {
   const [m, setM] = useState("Tous");
@@ -1854,14 +1876,33 @@ const SPEC_F = {
   superficie_t: { l: "Superficie", ph: "Ex. 500 m² ou 2 hectares" },
   lotissement: { l: "Lotissement", o: ["Loti", "Non loti"] },
   viab: { l: "Viabilisation", multi: 1, o: ["Eau", "Électricité", "Route bitumée"] },
-  prix_type: { l: "Le prix indiqué est", o: ["Prix total", "Prix au m²"] }
+  prix_type: { l: "Le prix indiqué est", o: ["Prix total", "Prix au m²"] },
+  /* Mode */
+  genre: { l: "Genre", o: ["Femme", "Homme", "Enfant"] },
+  tmode: { l: "Type d'article", o: ["Vêtements", "Tenues traditionnelles", "Chaussures", "Sacs & maroquinerie", "Accessoires", "Pagnes & tissus", "Sport"] }
 };
+/* Rubrique Mode : genre puis type d'article */
+const MODE_GENRES = ["Femme", "Homme", "Enfant"];
+const modeTypes = g => g === "Enfant" ? SPEC_F.tmode.o.slice(0, 5) : SPEC_F.tmode.o;
+const MODE_HINT = {
+  Femme: { "Vêtements": "Robes, jupes, hauts, pantalons, ensembles", "Tenues traditionnelles": "Complets pagne, boubous, kaba", "Chaussures": "Talons, sandales, baskets, ballerines", "Sacs & maroquinerie": "Sacs à main, pochettes", "Accessoires": "Foulards, ceintures, lunettes, perruques", "Pagnes & tissus": "Wax, bazin, kita", "Sport": "Tenues et chaussures de sport" },
+  Homme: { "Vêtements": "Chemises, t-shirts, pantalons, costumes", "Tenues traditionnelles": "Boubous, complets, chemises wax", "Chaussures": "Mocassins, baskets, sandales, babouches", "Sacs & maroquinerie": "Sacoches, portefeuilles", "Accessoires": "Ceintures, casquettes, lunettes, cravates", "Pagnes & tissus": "Bazin, tissus", "Sport": "Tenues et chaussures de sport" },
+  Enfant: { "Vêtements": "Fille, garçon, bébé", "Tenues traditionnelles": "Tenues de fête", "Chaussures": "Chaussures enfant", "Sacs & maroquinerie": "Cartables, sacs", "Accessoires": "Casquettes, accessoires" }
+};
+/* Tailles proposées au vendeur selon le genre et le type */
+function modeSizes(g, t) {
+  if (t === "Chaussures") return g === "Enfant" ? ["20", "22", "24", "26", "28", "30", "32", "34", "36"] : ["36", "37", "38", "39", "40", "41", "42", "43", "44", "45", "46"];
+  if (t === "Sacs & maroquinerie" || t === "Accessoires") return ["Taille unique"];
+  if (t === "Pagnes & tissus") return ["2 yards", "3 yards", "6 yards", "12 yards"];
+  if (g === "Enfant") return ["0-3 mois", "6 mois", "1 an", "2 ans", "4 ans", "6 ans", "8 ans", "10 ans", "12 ans", "14 ans"];
+  return ["XS", "S", "M", "L", "XL", "XXL", "3XL", "Taille unique"];
+}
 /* Les 5 rubriques de l'espace immobilier */
 const IMMO_SUBS = ["Maisons à louer", "Maisons à vendre", "Hôtels", "Résidences meublées", "Terrains"];
 const IMMO_IC = { "Maisons à louer": "Pour vivre au mois", "Maisons à vendre": "Devenez propriétaire", "Hôtels": "Pour vos séjours", "Résidences meublées": "Tout équipé, à la nuit", "Terrains": "Pour bâtir" };
 /* Pour chaque catégorie : champs, choix proposés à l'acheteur, type d'action */
 const CAT_SPECS = {
-  "Mode": { f: ["marque", "matiere", "etat"], o1: "Couleur", o2: "Taille", ph1: "Rouge, Noir, Blanc", ph2: "S, M, L, XL ou 38, 39, 40" },
+  "Mode": { f: ["genre", "tmode", "marque", "matiere", "etat"], o1: "Couleur", o2: "Taille", ph1: "Rouge, Noir, Blanc", ph2: "S, M, L, XL ou 38, 39, 40" },
   "Téléphones": { f: ["marque", "modele", "stockage", "ram", "etat", "garantie"], o1: "Couleur", ph1: "Noir, Bleu" },
   "Informatique": { f: ["marque", "modele", "processeur", "ram", "stockage", "etat", "garantie"], o1: "Couleur", ph1: "Gris, Noir" },
   "Électroménager": { f: ["marque", "modele", "etat", "garantie"], o1: "Couleur", ph1: "Blanc, Inox" },
@@ -1895,7 +1936,9 @@ function specLine(p) {
     : c === "Immobilier" ? [s.transaction, s.pieces && s.pieces + (+s.pieces > 1 ? " pièces" : " pièce"), s.superficie && specVal("superficie", s.superficie), s.commune]
     : c === "Auto & Moto" ? [s.annee, s.km && specVal("km", s.km), s.carburant, s.boite]
     : c === "Téléphones" || c === "Informatique" ? [s.stockage, s.ram && s.ram + " RAM", s.etat]
-    : c === "Gastronomie" ? [s.portion] : [s.marque, s.etat];
+    : c === "Gastronomie" ? [s.portion]
+    : c === "Mode" ? [s.genre, s.tmode, s.marque || s.etat]
+    : [s.marque, s.etat];
   return parts.filter(Boolean).join(" · ");
 }
 function specRows(p) { const s = p.specs || {}; return catSpec(p.cat).f.filter(k => s[k] !== undefined && s[k] !== "" && !(Array.isArray(s[k]) && !s[k].length)).map(k => [SPEC_F[k].l.replace(/ \((m²|en mois|personnes|facultatif, FCFA)\)/, ""), specVal(k, s[k])]); }
@@ -1930,6 +1973,8 @@ function applyFilters(list, cat, F) {
     if (F.chambres && !(+s.chambres >= +F.chambres)) return false;
     if (F.equip && !([].concat(s.equip || [], s.services_h || []).includes(F.equip))) return false;
     if (F.dispo && p.stock === 0) return false;
+    if (F.genre && s.genre !== F.genre) return false;
+    if (F.tmode && s.tmode !== F.tmode) return false;
     return true;
   });
   if (F.tri === "asc") r = r.slice().sort((a, b) => a.price - b.price);
@@ -1996,6 +2041,7 @@ function ProductForm({ shop, edit }) {
     const price = parseInt(String(f.price).replace(/\D/g, ""), 10);
     if (!f.name.trim() || isNaN(price) || price < 0 || (!photo && !prev)) { setErr("Ajoutez une photo, un nom et un prix."); return; }
     if (f.cat === "Immobilier" && !sp.transaction) { setErr("Indiquez s'il s'agit d'une vente ou d'une location."); return; }
+    if (f.cat === "Mode" && (!sp.genre || !sp.tmode)) { setErr("Mode : choisissez le genre (Femme, Homme ou Enfant) et le type d'article."); return; }
     setBusy(true);
     try {
       const photo_url = photo ? publicUrl("products", await uploadFile("products", photo, "produit")) : e0.photo_url;
@@ -2011,7 +2057,10 @@ function ProductForm({ shop, edit }) {
     } catch (x) { fail(x); }
     setBusy(false);
   };
-  const field = k => { const d = SPEC_F[k]; if (d.multi) return html`<div key=${k} class="field pf-wide"><label>${d.l}</label><div class="row" style="gap:8px;flex-wrap:wrap">${d.o.map(o => html`<button type="button" key=${o} class=${"opt" + ((sp[k] || []).includes(o) ? " on" : "")} onClick=${() => togS(k, o)}>${o}</button>`)}</div></div>`; return html`<${Field} key=${k} label=${d.l} req=${k === "transaction"}>${d.o ? html`<select id=${"sp-" + k} class="input" value=${sp[k] || ""} onChange=${setS(k)}><option value="">Choisir…</option>${d.o.map(o => html`<option key=${o} value=${o}>${o}</option>`)}</select>` : html`<input id=${"sp-" + k} class="input" inputmode=${d.num ? "numeric" : "text"} value=${sp[k] || ""} onInput=${setS(k)} placeholder=${d.ph || ""} />`}<//>`; };
+  const pick = (k, o) => { const nx = Object.assign({}, sp, { [k]: sp[k] === o ? "" : o }); if (k === "genre" && !modeTypes(nx.genre).includes(nx.tmode)) nx.tmode = ""; setSp(nx); };
+  const field = k => { const d = SPEC_F[k];
+    if (k === "genre" || k === "tmode") { const opts = k === "tmode" ? modeTypes(sp.genre) : d.o; return html`<div key=${k} class="field pf-wide"><label>${d.l} <span style="color:#D62839">*</span></label>${k === "tmode" && !sp.genre ? html`<span class="small" style="color:var(--j-muted)">Choisissez d'abord le genre.</span>` : html`<div class="row" style="gap:8px;flex-wrap:wrap">${opts.map(o => html`<button type="button" id=${"sp-" + k + "-" + o.replace(/\W+/g, "")} key=${o} class=${"opt" + (sp[k] === o ? " on" : "")} onClick=${() => pick(k, o)}>${o}</button>`)}</div>`}</div>`; }
+    if (d.multi) return html`<div key=${k} class="field pf-wide"><label>${d.l}</label><div class="row" style="gap:8px;flex-wrap:wrap">${d.o.map(o => html`<button type="button" key=${o} class=${"opt" + ((sp[k] || []).includes(o) ? " on" : "")} onClick=${() => togS(k, o)}>${o}</button>`)}</div></div>`; return html`<${Field} key=${k} label=${d.l} req=${k === "transaction"}>${d.o ? html`<select id=${"sp-" + k} class="input" value=${sp[k] || ""} onChange=${setS(k)}><option value="">Choisir…</option>${d.o.map(o => html`<option key=${o} value=${o}>${o}</option>`)}</select>` : html`<input id=${"sp-" + k} class="input" inputmode=${d.num ? "numeric" : "text"} value=${sp[k] || ""} onInput=${setS(k)} placeholder=${d.ph || ""} />`}<//>`; };
   return html`<div class="overlay j-scope"><${OvHead} title=${edit ? "Modifier l'annonce" : "Nouvelle annonce"} />
     <div class="ov-body col" style="gap:14px">
       <${Field} label=${immo ? "Type d'annonce" : "Catégorie"} req><select id="pp-cat" class="input" value=${f.cat} onChange=${set("cat")}>${(immo ? IMMO_SUBS : CATS.slice(1).filter(c => c !== "Services" && (c !== "Immobilier" || f.cat === "Immobilier"))).map(c => html`<option key=${c} value=${c}>${c}</option>`)}</select><//>
@@ -2028,7 +2077,8 @@ function ProductForm({ shop, edit }) {
       ${(C.o1 || C.o2) && html`<div class="card col" style="gap:12px;border-color:var(--j-line)">
         <b>Choix proposés à l'acheteur <span class="small" style="color:var(--j-muted);font-weight:500">(facultatif)</span></b>
         ${C.o1 && html`<${Field} label=${C.o1}><input id="pp-opts" class="input" value=${f.opts} onInput=${set("opts")} placeholder=${C.ph1} /><//>`}
-        ${C.o2 && html`<${Field} label=${C.o2}><input id="pp-sizes" class="input" value=${f.sizes} onInput=${set("sizes")} placeholder=${C.ph2} /><//>`}
+        ${C.o2 && html`<${Field} label=${C.o2}><input id="pp-sizes" class="input" value=${f.sizes} onInput=${set("sizes")} placeholder=${f.cat === "Mode" ? modeSizes(sp.genre, sp.tmode).slice(0, 4).join(", ") : C.ph2} />
+          ${f.cat === "Mode" && sp.tmode && html`<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px">${modeSizes(sp.genre, sp.tmode).map(z => { const cur = split(f.sizes), on = cur.includes(z); return html`<button type="button" key=${z} class=${"opt" + (on ? " on" : "")} style="padding:6px 11px;font-size:13px" onClick=${() => setF(Object.assign({}, f, { sizes: (on ? cur.filter(x => x !== z) : cur.concat([z])).join(", ") }))}>${z}</button>`; })}</div>`}<//>`}
         <span class="tiny" style="color:var(--j-muted)">Séparez les valeurs par des virgules. L'acheteur choisit et son choix part dans le message WhatsApp.</span>
       </div>`}
       ${C.one ? html`<${Field} label="Disponibilité"><div class="seg"><button type="button" class=${f.stock !== "0" ? "on" : ""} onClick=${() => setF(Object.assign({}, f, { stock: "" }))}>Disponible</button><button type="button" class=${f.stock === "0" ? "on" : ""} onClick=${() => setF(Object.assign({}, f, { stock: "0" }))}>${C.out || (loc ? "Déjà loué" : "Vendu")}</button></div><//>`
