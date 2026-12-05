@@ -83,3 +83,6 @@ Couleurs : Force Chrétienne = blanc, gris anthracite #23262D, or brillant ; Joy
 - Connexion : « E-mail ou numéro WhatsApp » + mot de passe.
 - Mot de passe oublié sans e-mail : le vendeur saisit son numéro → l'administrateur reçoit une notification → Espace administrateur → Comptes → « Nouveau mot de passe » → envoi sur WhatsApp.
 - Numéro d'appel : `profiles.tel` (inscription) et `shops.tel` (formulaire de boutique) ; bouton « Appeler » sur la boutique et les annonces quand il est renseigné.
+
+## Prestations de services : photos
+- Jusqu'à 5 photos facultatives par service (réalisations). Sans photo, le visuel du métier s'affiche.
