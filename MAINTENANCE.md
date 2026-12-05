@@ -71,3 +71,9 @@ Couleurs : Force Chrétienne = blanc, gris anthracite #23262D, or brillant ; Joy
 - Réactiver « Confirm email » (Supabase → Authentication → Sign In / Providers) après avoir branché un SMTP (OVH ou Resend).
 - Brancher le nom de domaine (Vercel → Domains) et mettre à jour Site URL / Redirect URLs dans Supabase.
 - Passer Supabase en plan Pro au lancement (le plan gratuit se met en pause après une semaine d'inactivité).
+
+## Bannières de la page d'accueil Joyau (section 20)
+- Table `banners` : `slot` = `hero` (bannière principale, en haut) ou `promo` (bannière publicitaire « Le goût du pays… », après « Dernières annonces »).
+- Gestion : Espace administrateur → onglet **Bannières** : ajouter une diapositive (image, étiquette, titre, texte, couleur, lien vers une catégorie / un article / « Ouvrir ma boutique », date de fin), modifier, masquer, monter/descendre, supprimer.
+- Une bannière sans diapositive en ligne disparaît de la page. Si la table est inaccessible, les bannières d'origine s'affichent.
+- « Le top des ventes » et « Recommandé pour vous » restent gérés dans le même onglet (table `featured`).

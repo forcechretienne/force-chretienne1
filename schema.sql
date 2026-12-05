@@ -1086,5 +1086,46 @@ create trigger trg_featured_limit before insert on public.featured
 for each row execute function public.featured_limit();
 
 
+-- ---------------------------------------------------------------------
+-- 20. Joyau : bannières de la page d'accueil gérées par l'administrateur
+-- ---------------------------------------------------------------------
+create table if not exists public.banners (
+  id uuid primary key default gen_random_uuid(),
+  slot text not null check (slot in ('hero','promo')),
+  position integer not null default 0,
+  tag text not null default '',
+  title text not null,
+  text text not null default '',
+  image_url text not null default '',
+  theme text not null default 'nuit',
+  btn_label text not null default 'Voir',
+  action_type text not null default 'cat' check (action_type in ('cat','product','shop','none')),
+  action_value text not null default '',
+  active boolean not null default true,
+  ends_at date,
+  created_at timestamptz not null default now()
+);
+alter table public.banners enable row level security;
+drop policy if exists "bannieres publiques" on public.banners;
+create policy "bannieres publiques" on public.banners for select using (true);
+drop policy if exists "gerer les bannieres" on public.banners;
+create policy "gerer les bannieres" on public.banners for all using (public.is_admin()) with check (public.is_admin());
+grant select on public.banners to anon, authenticated;
+grant insert, update, delete on public.banners to authenticated;
+
+-- Contenu de départ (les bannières actuelles), seulement si la table est vide
+insert into public.banners (slot, position, tag, title, text, image_url, theme, btn_label, action_type, action_value)
+select * from (values
+  ('hero', 0, 'NOUVEAU', 'Achetez en confiance, en un message.', 'Choisissez, puis commandez directement sur WhatsApp', 'https://images.unsplash.com/photo-1605733513597-a8f8341084e6?w=640&q=70&auto=format&fit=crop', 'nuit', 'Voir les annonces', 'cat', 'Tout'),
+  ('hero', 1, 'MODE', 'Wax, sacs et baskets.', 'Les créateurs d''ici', 'https://images.unsplash.com/photo-1709809081557-78f803ce93a0?w=640&q=70&auto=format&fit=crop', 'rouge', 'Découvrir', 'cat', 'Mode'),
+  ('hero', 2, 'BIJOUX & MONTRES', 'Des cadeaux qui brillent.', 'Colliers, montres et parures', 'https://images.unsplash.com/photo-1783541507490-edb026e2a961?w=640&q=70&auto=format&fit=crop', 'clair', 'Voir', 'cat', 'Bijoux & Montres'),
+  ('promo', 0, 'SAVEURS D''ICI', 'Le goût du pays, commandé en un message.', 'Attiéké, bissap, gâteaux maison', 'https://images.unsplash.com/photo-1665332195309-9d75071138f0?w=640&q=70&auto=format&fit=crop', 'rouge2', 'Commander', 'cat', 'Gastronomie'),
+  ('promo', 1, 'IMMOBILIER', 'Votre prochain chez-vous est sur Joyau.', 'Maisons, hôtels, résidences meublées et terrains', 'https://images.unsplash.com/photo-1580587771525-78b9dba3b914?w=640&q=70&auto=format&fit=crop', 'nuit', 'Voir les biens', 'cat', 'Immobilier'),
+  ('promo', 2, 'PRESTATIONS DE SERVICES', 'Un artisan de confiance, en un message.', 'Menuisiers, plombiers, ferronniers, faniko…', 'https://images.unsplash.com/photo-1561297331-a9c00b9c2c44?w=640&q=70&auto=format&fit=crop', 'jaune', 'Trouver un pro', 'cat', 'Services')
+) as v(slot, position, tag, title, text, image_url, theme, btn_label, action_type, action_value)
+where not exists (select 1 from public.banners);
+
+select 'bannieres OK' as resultat, (select count(*) from public.banners) as nombre;
+
 -- Fin. Vérification : la requête suivante doit afficher les deux e-mails administrateurs.
 select email as administrateurs from public.admin_emails;
