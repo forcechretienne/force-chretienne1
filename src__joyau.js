@@ -196,9 +196,16 @@ function featLive(rows, slot) {
 }
 function FeatSlider({ slot, title }) {
   const fd = useData("featured", fetchFeatured);
-  const items = featLive(fd.data, slot);
-  if (!items.length) return null;
+  const pr = useData("products", fetchProducts);
+  let items = featLive(fd.data, slot);
+  /* Sans article choisi par l'administrateur : les annonces les plus récentes, sinon une invitation aux vendeurs */
+  if (!items.length) items = (pr.data || []).filter(p => p.photo_url && p.stock !== 0).slice(slot === "top" ? 0 : 5, slot === "top" ? 5 : 10).map(p => ({ products: p }));
+  if (!items.length && slot === "reco") items = (pr.data || []).filter(p => p.photo_url && p.stock !== 0).slice(0, 5).map(p => ({ products: p }));
   const tag = slot === "top" ? "LE TOP DES VENTES" : "RECOMMANDÉ POUR VOUS";
+  if (!items.length) {
+    const promo = [{ tag, title: slot === "top" ? "Votre article dans le Top des ventes." : "Votre article recommandé à tous les clients.", text: "Cette place est à vous : contactez Joyau pour y figurer.", img: "sac", src: slot === "top" ? IMG.sac : IMG.parfum, bg: slot === "top" ? "#0B1B3F" : "#1D4ED8", fg: "#fff", sub: "#C7D4F0", d1: "#2563EB", d2: "#FFC93C", tagBg: "#FFC93C", tagFg: "#0B1B3F", goBg: "#FFC93C", goFg: "#0B1B3F", go: "Ouvrir ma boutique", act: { shop: true } }];
+    return html`<div class="feat"><div class="section-title"><h2>${title}</h2></div><${Slider} key=${slot + "promo"} slides=${promo} /></div>`;
+  }
   const slides = items.map((r, k) => { const p = r.products, c = FEAT_COLORS[k % FEAT_COLORS.length], sh = p.shops || {};
     return { tag, title: p.name, text: priceLabel(p) + (sh.name ? " · " + sh.name : ""), src: p.photo_url || "", img: "sac", bg: c[0], fg: c[1], sub: c[2], d1: c[3], d2: c[4], tagBg: c[5], tagFg: c[6], goBg: c[7], goFg: c[8], go: "Voir l'article", act: { product: p.id } }; });
   return html`<div class="feat"><div class="section-title"><h2>${title}</h2></div><${Slider} key=${slot + items.length} slides=${slides} /></div>`;

@@ -208,7 +208,7 @@ function AdminFeatured() {
           <span class="col" style="gap:4px"><button class="icon-btn" style="width:32px;height:32px" aria-label="Monter" disabled=${i === 0} onClick=${() => move(list, i, -1)}><span style="display:inline-flex;transform:rotate(90deg)"><${Icon} n="back" s=${16} /></span></button><button class="icon-btn" style="width:32px;height:32px" aria-label="Descendre" disabled=${i === list.length - 1} onClick=${() => move(list, i, 1)}><span style="display:inline-flex;transform:rotate(-90deg)"><${Icon} n="back" s=${16} /></span></button></span>
           <button class="btn btn-danger btn-sm" onClick=${() => del(r)}>Retirer</button>
         </div>`; })}
-      ${!list.length && html`<span class="small muted">Aucun article : la bannière est masquée sur Joyau.</span>`}
+      ${!list.length && html`<span class="small muted">Aucun article choisi : la bannière affiche les annonces les plus récentes de Joyau.</span>`}
       ${list.length < 5 && html`<div class="col" style="gap:8px;margin-top:4px">
         <div class="row" style="gap:8px;flex-wrap:wrap"><div class="search grow" style="min-width:200px"><${Icon} n="search" s=${18} c="#63666F" /><input id=${"ft-q-" + slot} class="input" value=${qq[slot]} onInput=${e => setQ(Object.assign({}, qq, { [slot]: e.target.value }))} placeholder="Chercher un article à ajouter…" /></div>
           <label class="row small muted" style="gap:6px">Jusqu'au <input id=${"ft-end-" + slot} type="date" class="input" style="height:44px;width:auto" value=${end[slot]} onChange=${e => setEnd(Object.assign({}, end, { [slot]: e.target.value }))} /></label></div>
@@ -220,7 +220,7 @@ function AdminFeatured() {
     </div>`;
   };
   return html`<div class="col" style="gap:14px">
-    <p class="small muted">Choisissez les articles mis en avant (5 au maximum par bannière). Indiquez la date de fin de la période payée : l'article sort automatiquement de la bannière après cette date.</p>
+    <p class="small muted">Choisissez les articles mis en avant (5 au maximum par bannière). Indiquez la date de fin de la période payée : l'article sort automatiquement de la bannière après cette date. Tant qu'aucun article n'est choisi, la bannière montre les annonces les plus récentes.</p>
     ${box("top", "Le top des ventes", "Grande bannière après « Explorer les univers ».")}
     ${box("reco", "Recommandé pour vous", "Bannière juste avant « Acheter en 3 gestes ».")}
   </div>`;

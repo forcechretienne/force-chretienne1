@@ -1315,9 +1315,16 @@ function featLive(rows, slot) {
 }
 function FeatSlider({ slot, title }) {
   const fd = useData("featured", fetchFeatured);
-  const items = featLive(fd.data, slot);
-  if (!items.length) return null;
+  const pr = useData("products", fetchProducts);
+  let items = featLive(fd.data, slot);
+  /* Sans article choisi par l'administrateur : les annonces les plus récentes, sinon une invitation aux vendeurs */
+  if (!items.length) items = (pr.data || []).filter(p => p.photo_url && p.stock !== 0).slice(slot === "top" ? 0 : 5, slot === "top" ? 5 : 10).map(p => ({ products: p }));
+  if (!items.length && slot === "reco") items = (pr.data || []).filter(p => p.photo_url && p.stock !== 0).slice(0, 5).map(p => ({ products: p }));
   const tag = slot === "top" ? "LE TOP DES VENTES" : "RECOMMANDÉ POUR VOUS";
+  if (!items.length) {
+    const promo = [{ tag, title: slot === "top" ? "Votre article dans le Top des ventes." : "Votre article recommandé à tous les clients.", text: "Cette place est à vous : contactez Joyau pour y figurer.", img: "sac", src: slot === "top" ? IMG.sac : IMG.parfum, bg: slot === "top" ? "#0B1B3F" : "#1D4ED8", fg: "#fff", sub: "#C7D4F0", d1: "#2563EB", d2: "#FFC93C", tagBg: "#FFC93C", tagFg: "#0B1B3F", goBg: "#FFC93C", goFg: "#0B1B3F", go: "Ouvrir ma boutique", act: { shop: true } }];
+    return html`<div class="feat"><div class="section-title"><h2>${title}</h2></div><${Slider} key=${slot + "promo"} slides=${promo} /></div>`;
+  }
   const slides = items.map((r, k) => { const p = r.products, c = FEAT_COLORS[k % FEAT_COLORS.length], sh = p.shops || {};
     return { tag, title: p.name, text: priceLabel(p) + (sh.name ? " · " + sh.name : ""), src: p.photo_url || "", img: "sac", bg: c[0], fg: c[1], sub: c[2], d1: c[3], d2: c[4], tagBg: c[5], tagFg: c[6], goBg: c[7], goFg: c[8], go: "Voir l'article", act: { product: p.id } }; });
   return html`<div class="feat"><div class="section-title"><h2>${title}</h2></div><${Slider} key=${slot + items.length} slides=${slides} /></div>`;
@@ -2289,7 +2296,7 @@ function AdminFeatured() {
           <span class="col" style="gap:4px"><button class="icon-btn" style="width:32px;height:32px" aria-label="Monter" disabled=${i === 0} onClick=${() => move(list, i, -1)}><span style="display:inline-flex;transform:rotate(90deg)"><${Icon} n="back" s=${16} /></span></button><button class="icon-btn" style="width:32px;height:32px" aria-label="Descendre" disabled=${i === list.length - 1} onClick=${() => move(list, i, 1)}><span style="display:inline-flex;transform:rotate(-90deg)"><${Icon} n="back" s=${16} /></span></button></span>
           <button class="btn btn-danger btn-sm" onClick=${() => del(r)}>Retirer</button>
         </div>`; })}
-      ${!list.length && html`<span class="small muted">Aucun article : la bannière est masquée sur Joyau.</span>`}
+      ${!list.length && html`<span class="small muted">Aucun article choisi : la bannière affiche les annonces les plus récentes de Joyau.</span>`}
       ${list.length < 5 && html`<div class="col" style="gap:8px;margin-top:4px">
         <div class="row" style="gap:8px;flex-wrap:wrap"><div class="search grow" style="min-width:200px"><${Icon} n="search" s=${18} c="#63666F" /><input id=${"ft-q-" + slot} class="input" value=${qq[slot]} onInput=${e => setQ(Object.assign({}, qq, { [slot]: e.target.value }))} placeholder="Chercher un article à ajouter…" /></div>
           <label class="row small muted" style="gap:6px">Jusqu'au <input id=${"ft-end-" + slot} type="date" class="input" style="height:44px;width:auto" value=${end[slot]} onChange=${e => setEnd(Object.assign({}, end, { [slot]: e.target.value }))} /></label></div>
@@ -2301,7 +2308,7 @@ function AdminFeatured() {
     </div>`;
   };
   return html`<div class="col" style="gap:14px">
-    <p class="small muted">Choisissez les articles mis en avant (5 au maximum par bannière). Indiquez la date de fin de la période payée : l'article sort automatiquement de la bannière après cette date.</p>
+    <p class="small muted">Choisissez les articles mis en avant (5 au maximum par bannière). Indiquez la date de fin de la période payée : l'article sort automatiquement de la bannière après cette date. Tant qu'aucun article n'est choisi, la bannière montre les annonces les plus récentes.</p>
     ${box("top", "Le top des ventes", "Grande bannière après « Explorer les univers ».")}
     ${box("reco", "Recommandé pour vous", "Bannière juste avant « Acheter en 3 gestes ».")}
   </div>`;
