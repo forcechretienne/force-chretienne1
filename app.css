@@ -52,6 +52,8 @@ img { max-width: 100%; }
 .nav .joyau-tab .jt-icon { width: 54px; height: 54px; border-radius: 17px; background: var(--j-yellow); display: flex; align-items: center; justify-content: center; box-shadow: 0 8px 20px rgba(31,63,196,0.25); border: 3px solid #fff; }
 .nav .joyau-tab.on { color: var(--j-royal); }
 .nav .joyau-tab.on::after { display: none; }
+.nav .pub-tab .jt-icon { background: var(--gold); box-shadow: 0 8px 20px rgba(184,137,43,0.4); }
+.fab.fab-joyau { background: var(--j-yellow); box-shadow: 0 12px 26px rgba(31,63,196,0.28); }
 .nav .dot { position: absolute; top: 2px; left: calc(50% + 6px); min-width: 16px; height: 16px; border-radius: 999px; background: var(--j-red); color: #fff; font-size: 10px; font-weight: 800; display: flex; align-items: center; justify-content: center; padding: 0 4px; }
 
 /* Buttons */

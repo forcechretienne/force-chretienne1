@@ -364,11 +364,11 @@ function ConfirmSheet({ title, text, ok, fn }) {
 
 /* ---------- Navigation ---------- */
 function Nav() {
-  const tabs = [["home", "Accueil", "home"], ["network", "Réseau", "users"], ["joyau", "Joyau", ""], ["messages", "Messages", "chat"], ["opps", "Opportunités", "brief"]];
+  const tabs = [["home", "Accueil", "home"], ["network", "Réseau", "users"], ["compose", "Publier", ""], ["messages", "Messages", "chat"], ["opps", "Opportunités", "brief"]];
   const u = useUnread();
   return html`<nav class="nav" aria-label="Navigation principale">
-    ${tabs.map(([k, label, ic]) => k === "joyau"
-      ? html`<button key=${k} class=${"joyau-tab" + (UI.tab === k ? " on" : "")} aria-current=${UI.tab === k ? "page" : null} onClick=${() => go(k)}><span class="jt-icon"><${Bag} s=${32} /></span>${label}</button>`
+    ${tabs.map(([k, label, ic]) => k === "compose"
+      ? html`<button key=${k} class="joyau-tab pub-tab" aria-label="Nouvelle publication" onClick=${() => { if (!isMember()) { openSheet("join", { what: "La publication" }); return; } push("compose"); }}><span class="jt-icon"><${Icon} n="plus" s=${28} c="#23262D" w=${2.4} /></span>${label}</button>`
       : html`<button key=${k} class=${UI.tab === k ? "on" : ""} aria-current=${UI.tab === k ? "page" : null} onClick=${() => { if (!isMember()) { openSheet("join", { what: label === "Messages" ? "La messagerie" : label === "Réseau" ? "Le réseau" : label === "Accueil" ? "Le fil d'actualité" : "L'espace Opportunités" }); return; } go(k); }}><${Icon} n=${ic} s=${23} w=${UI.tab === k ? 2.3 : 1.9} />${label}${k === "messages" && u.msgs ? html`<span class="dot">${u.msgs}</span>` : ""}</button>`)}
   </nav>`;
 }
@@ -441,6 +441,7 @@ function App() {
     else screen = html`<div>
       ${tab !== "joyau" && html`<${TopBar} />`}
       <main>${tab === "home" ? html`<${HomeTab} />` : tab === "network" ? html`<${NetworkTab} />` : tab === "messages" ? html`<${MessagesTab} />` : tab === "opps" ? html`<${OppsTab} />` : html`<${JoyauTab} />`}</main>
+      ${tab !== "joyau" && isMember() && html`<button class="fab fab-joyau" aria-label="Ouvrir Joyau" onClick=${() => go("joyau")}><${Bag} s=${34} /></button>`}
       <${Nav} />
     </div>`;
   }

@@ -611,7 +611,7 @@ function useUnread() { return useData("unread", fetchUnread).data || { notifs: 0
 function TopBar() {
   const u = useUnread();
   return html`<header class="topbar">
-    <span class="brand grow"><${Shield} s=${36} /><span class="brand-name">FORCE CHRÉTIENNE<small>RAYONNER ENSEMBLE</small></span></span>
+    <button class="brand grow" style="border:0;background:none;padding:0;text-align:left;color:inherit" aria-label="Accueil Force Chrétienne" onClick=${() => go("home")}><${Shield} s=${36} /><span class="brand-name">FORCE CHRÉTIENNE<small>RAYONNER ENSEMBLE</small></span></button>
     <button class="icon-btn" aria-label=${"Notifications" + (u.notifs ? ", " + u.notifs + " nouvelles" : "")} onClick=${() => push("notifs")}><${Icon} n="bell" s=${21} />${u.notifs ? html`<span class="badge">${u.notifs}</span>` : ""}</button>
     <button style="border:0;background:none;padding:0" aria-label="Mon profil" onClick=${() => push("profile", { id: uid() })}><${Avatar} p=${S.me} size=${40} /></button>
   </header>`;
@@ -657,13 +657,8 @@ function PostCard({ p }) {
 
 function HomeTab() {
   const posts = useData("posts", () => q(sb.from("posts").select(POST_SEL).order("created_at", { ascending: false }).limit(40)));
-  const prods = useData("joyau-strip", () => q(sb.from("products").select("id,name,price,photo_url,kind,price_mode,cat").eq("status", "online").order("created_at", { ascending: false }).limit(8)));
   const job = useData("home-job", () => q(sb.from("jobs").select("*").eq("status", "online").order("created_at", { ascending: false }).limit(1)));
   const list = posts.data || [];
-  const strip = html`${(prods.data || []).length > 0 && html`<section style="padding:16px 16px 18px;border-bottom:8px solid var(--soft);margin:0 -16px" class="j-scope">
-      <div class="row" style="justify-content:space-between;margin-bottom:12px"><${JoyauLogo} slogan=${false} /><button class="link" onClick=${() => go("joyau")}>Voir la boutique</button></div>
-      <div class="hscroll">${prods.data.map(p => html`<button key=${p.id} class="pcard" style="width:150px;flex:none" onClick=${() => push("product", { id: p.id })}><span class="ph" style="height:104px">${p.photo_url ? html`<img class="photo" src=${p.photo_url} alt=${p.name} loading="lazy" />` : html`<${ServiceVisual} p=${p} />`}</span><span class="nm">${p.name}</span><span class="pr">${priceLabel(p)}</span></button>`)}</div>
-    </section>`}`;
   const jobBlock = html`${job.data && job.data[0] && html`<section style="padding:16px;border-bottom:8px solid var(--soft);margin:0 -16px">
       <div class="row" style="justify-content:space-between;margin-bottom:10px"><b class="kind-tag">Offre d'emploi validée</b><button class="link" onClick=${() => { UI.opp = "jobs"; go("opps"); }}>Toutes les offres</button></div>
       <${JobCard} j=${job.data[0]} />
@@ -680,13 +675,11 @@ function HomeTab() {
     ${!UI.pushHidden && html`<div style="margin-top:12px;position:relative"><${PushCard} compact onDone=${() => { UI.pushHidden = true; }} /></div>`}
     ${posts.loading && !list.length && html`<${Loading} />`}
     ${list.slice(0, 2).map(p => html`<${PostCard} key=${p.id} p=${p} />`)}
-    ${!isDesk() && strip}
     ${list.slice(2, 4).map(p => html`<${PostCard} key=${p.id} p=${p} />`)}
     ${!isDesk() && jobBlock}
     ${list.slice(4).map(p => html`<${PostCard} key=${p.id} p=${p} />`)}
     ${!posts.loading && !list.length && html`<${Empty} icon="star" title="Soyez le premier à publier" text="Présentez-vous, partagez un témoignage ou une opportunité : le fil de Force Chrétienne commence avec vous." />`}
     ${list.length > 0 && html`<p class="center tiny muted" style="padding:24px 0">Vous êtes à jour. Que Dieu bénisse votre journée, ${S.me.prenoms.split(" ")[0]} !</p>`}
-    <button class="fab" aria-label="Nouvelle publication" onClick=${() => push("compose")}><${Icon} n="plus" s=${26} c="#23262D" w=${2.4} /></button>
   </div>`;
 }
 
@@ -2560,11 +2553,11 @@ function ConfirmSheet({ title, text, ok, fn }) {
 
 /* ---------- Navigation ---------- */
 function Nav() {
-  const tabs = [["home", "Accueil", "home"], ["network", "Réseau", "users"], ["joyau", "Joyau", ""], ["messages", "Messages", "chat"], ["opps", "Opportunités", "brief"]];
+  const tabs = [["home", "Accueil", "home"], ["network", "Réseau", "users"], ["compose", "Publier", ""], ["messages", "Messages", "chat"], ["opps", "Opportunités", "brief"]];
   const u = useUnread();
   return html`<nav class="nav" aria-label="Navigation principale">
-    ${tabs.map(([k, label, ic]) => k === "joyau"
-      ? html`<button key=${k} class=${"joyau-tab" + (UI.tab === k ? " on" : "")} aria-current=${UI.tab === k ? "page" : null} onClick=${() => go(k)}><span class="jt-icon"><${Bag} s=${32} /></span>${label}</button>`
+    ${tabs.map(([k, label, ic]) => k === "compose"
+      ? html`<button key=${k} class="joyau-tab pub-tab" aria-label="Nouvelle publication" onClick=${() => { if (!isMember()) { openSheet("join", { what: "La publication" }); return; } push("compose"); }}><span class="jt-icon"><${Icon} n="plus" s=${28} c="#23262D" w=${2.4} /></span>${label}</button>`
       : html`<button key=${k} class=${UI.tab === k ? "on" : ""} aria-current=${UI.tab === k ? "page" : null} onClick=${() => { if (!isMember()) { openSheet("join", { what: label === "Messages" ? "La messagerie" : label === "Réseau" ? "Le réseau" : label === "Accueil" ? "Le fil d'actualité" : "L'espace Opportunités" }); return; } go(k); }}><${Icon} n=${ic} s=${23} w=${UI.tab === k ? 2.3 : 1.9} />${label}${k === "messages" && u.msgs ? html`<span class="dot">${u.msgs}</span>` : ""}</button>`)}
   </nav>`;
 }
@@ -2637,6 +2630,7 @@ function App() {
     else screen = html`<div>
       ${tab !== "joyau" && html`<${TopBar} />`}
       <main>${tab === "home" ? html`<${HomeTab} />` : tab === "network" ? html`<${NetworkTab} />` : tab === "messages" ? html`<${MessagesTab} />` : tab === "opps" ? html`<${OppsTab} />` : html`<${JoyauTab} />`}</main>
+      ${tab !== "joyau" && isMember() && html`<button class="fab fab-joyau" aria-label="Ouvrir Joyau" onClick=${() => go("joyau")}><${Bag} s=${34} /></button>`}
       <${Nav} />
     </div>`;
   }
