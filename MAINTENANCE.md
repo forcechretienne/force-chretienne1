@@ -91,3 +91,6 @@ Couleurs : Force Chrétienne = blanc, gris anthracite #23262D, or brillant ; Joy
 - Genre : Femme, Homme, Enfant. Type : Vêtements, Tenues traditionnelles, Chaussures, Sacs & maroquinerie, Accessoires, Pagnes & tissus, Sport (5 premiers pour Enfant).
 - Stockés dans products.specs (genre, tmode) : aucune modification de la base. Obligatoires à la publication dans Mode ; les tailles proposées s'adaptent au type.
 - Les anciennes annonces Mode sans genre restent visibles dans « Toute la mode ».
+
+## Barre du bas Force Chrétienne (déc. 2026)
+- Au centre : « + Publier » (cadre doré). Joyau s'ouvre par le bouton flottant jaune (logo Joyau). Le fil d'actualité n'affiche plus d'articles Joyau.
