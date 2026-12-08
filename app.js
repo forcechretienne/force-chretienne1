@@ -107,6 +107,29 @@ async function uploadRaw(bucket, file, name, ext, type) {
   return path;
 }
 function publicUrl(bucket, path) { return sb.storage.from(bucket).getPublicUrl(path).data.publicUrl; }
+/* CV du profil : visible par tous les membres validés */
+async function openCvFile(path) { try { window.open(await signedUrl("cvs", path), "_blank", "noopener"); } catch (e) { fail(e); } }
+function CvButton({ p, cls }) { return p && p.cv_path ? html`<button class=${cls || "btn btn-line btn-sm grow"} onClick=${() => openCvFile(p.cv_path)}><${Icon} n="file" s=${17} />Voir le CV</button>` : null; }
+function CvBox() {
+  const me = S.me || {};
+  const [mode, setMode] = useState("pdf"); const [busy, setBusy] = useState(false);
+  const save = async (file, isPdf) => {
+    setBusy(true);
+    try { const path = isPdf ? await uploadRaw("cvs", file, "cv-profil", "pdf", "application/pdf") : await uploadFile("cvs", file, "cv-profil"); await q(sb.from("profiles").update({ cv_path: path, cv_at: new Date().toISOString() }).eq("id", uid())); await loadMe(); refresh(); toast("CV enregistré sur votre profil."); }
+    catch (e) { fail(e); }
+    setBusy(false);
+  };
+  const remove = () => openSheet("confirm", { title: "Retirer votre CV ?", text: "Il ne sera plus visible sur votre profil. Les candidatures déjà envoyées gardent leur CV.", ok: "Retirer", fn: async () => { await q(sb.from("profiles").update({ cv_path: "", cv_at: null }).eq("id", uid())); await loadMe(); toast("CV retiré du profil."); } });
+  return html`<div class="card col" style="gap:10px">
+    <b>Mon CV</b>
+    <span class="small muted" style="margin-top:-6px;line-height:1.45">Visible par tous les membres de Force Chrétienne, et joint automatiquement quand vous postulez à une offre.</span>
+    ${me.cv_path && html`<div class="row" style="gap:10px"><span class="logo-sq" style="background:var(--gold-soft);color:#8E6A1C;width:42px;height:42px"><${Icon} n="file" s=${20} c="#8E6A1C" /></span><span class="grow small"><b>CV en ligne</b><br /><span class="muted">${me.cv_at ? "Mis à jour le " + new Date(me.cv_at).toLocaleDateString("fr-FR") : ""}</span></span><button class="link" style="font-size:13px" onClick=${() => openCvFile(me.cv_path)}>Voir</button><button class="link" style="font-size:13px;color:#B91C1C" onClick=${remove}>Retirer</button></div>`}
+    ${busy ? html`<div class="row small muted" style="gap:8px"><span class="spin sm"></span>Envoi du CV…</div>`
+      : mode === "pdf" ? html`<${PdfUpload} id="ep-cv" label=${me.cv_path ? "Remplacer par un nouveau PDF" : "Ajouter mon CV en PDF"} sub="6 Mo maximum" onFile=${f => save(f, true)} />`
+      : html`<${Upload} id="ep-cv-img" icon="file" label=${me.cv_path ? "Remplacer par une photo" : "Photo de mon CV"} sub="Photo nette de la page" max=${1800} onFile=${b => save(b, false)} />`}
+    <button type="button" class="link" style="font-size:13px;align-self:flex-start" onClick=${() => setMode(mode === "pdf" ? "img" : "pdf")}>${mode === "pdf" ? "Je n'ai pas de PDF : envoyer une photo" : "Envoyer plutôt un PDF"}</button>
+  </div>`;
+}
 async function signedUrl(bucket, path) { const d = await q(sb.storage.from(bucket).createSignedUrl(path, 600)); return d.signedUrl; }
 
 /* Formats */
@@ -826,6 +849,7 @@ function Profile({ id }) {
           : html`<button class="btn btn-ink btn-sm grow" onClick=${() => connect(id)}>Se connecter</button>`}
         <button class="btn btn-gold btn-sm grow" onClick=${() => openChat(id)}><${Icon} n="chat" s=${17} />Message</button>
       </div>
+      ${m.cv_path && html`<div class="row" style="margin-top:8px"><${CvButton} p=${m} /></div>`}
     </div>
     <div class="ov-body" style="padding-top:8px">
       ${(servs.data || []).map(s => html`<div key=${s.id} class="card" style="margin-top:12px"><span class="kind-tag">Service proposé</span><p class="bold" style="margin-top:6px">${s.title}</p><p class="small muted" style="margin-top:4px">${s.price}</p></div>`)}
@@ -1325,7 +1349,7 @@ function ApplyForm({ j }) {
   const me = S.me || {};
   const [d, setD] = useState({ tel: me.tel || me.whatsapp || "", mail: me.mail || "", commune: me.ville || "", situation: "", poste: [me.profession, me.entreprise].filter(Boolean).join(" · "), exp: "", diplome: "", intitule: "", ecole: "", competences: "", langues: ["Français"], permis: "", dispo: "", dispo_date: "", pretentions: "" });
   const [msg, setMsg] = useState("");
-  const [cv, setCv] = useState(null); const [cvImg, setCvImg] = useState(null); const [cvPrev, setCvPrev] = useState(""); const [cvMode, setCvMode] = useState("pdf");
+  const [cv, setCv] = useState(null); const [cvImg, setCvImg] = useState(null); const [cvPrev, setCvPrev] = useState(""); const [cvMode, setCvMode] = useState(me.cv_path ? "profil" : "pdf");
   const [lt, setLt] = useState(null); const [ltImg, setLtImg] = useState(null); const [ltPrev, setLtPrev] = useState(""); const [ltMode, setLtMode] = useState("pdf");
   const [ph, setPh] = useState(null); const [phPrev, setPhPrev] = useState("");
   const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
@@ -1336,10 +1360,10 @@ function ApplyForm({ j }) {
   const send = async () => {
     if (!d.situation || !d.exp || !d.diplome || !d.dispo) { setErr("Indiquez votre situation, vos années d'expérience, votre plus haut diplôme et votre disponibilité."); return; }
     if (d.dispo === "À une date précise" && !d.dispo_date) { setErr("Indiquez la date à laquelle vous êtes disponible."); return; }
-    if (!cv && !cvImg) { setErr("Joignez votre CV (PDF ou photo)."); return; }
+    if (cvMode === "profil" ? !me.cv_path : !cv && !cvImg) { setErr("Joignez votre CV (PDF ou photo)."); return; }
     setBusy(true);
     try {
-      const cv_path = cv ? await uploadRaw("cvs", cv, "cv", "pdf", "application/pdf") : await uploadFile("cvs", cvImg, "cv");
+      const cv_path = cvMode === "profil" ? me.cv_path : cv ? await uploadRaw("cvs", cv, "cv", "pdf", "application/pdf") : await uploadFile("cvs", cvImg, "cv");
       const letter_path = lt ? await uploadRaw("cvs", lt, "lettre", "pdf", "application/pdf") : ltImg ? await uploadFile("cvs", ltImg, "lettre") : "";
       const photo_path = ph ? await uploadFile("cvs", ph, "photo") : "";
       const details = {}; Object.keys(d).forEach(k => { const v = d[k]; if (Array.isArray(v) ? v.length : String(v).trim()) details[k] = Array.isArray(v) ? v : String(v).trim(); });
@@ -1372,8 +1396,8 @@ function ApplyForm({ j }) {
       ${d.dispo === "À une date précise" && html`<${Field} label="À partir du"><input id="af-date" class="input" type="date" value=${d.dispo_date} onInput=${set("dispo_date")} /><//>`}
       <${Field} label="Prétentions salariales" hint="Facultatif."><input id="af-pret" class="input" value=${d.pretentions} onInput=${set("pretentions")} placeholder="Ex. 400 000 F par mois" /><//>
       <b class="kind-tag" style="margin-top:6px">Documents</b>
-      <${Field} label="CV" req>${cvMode === "pdf" ? html`<${PdfUpload} id="af-cv" label="Joindre mon CV en PDF" sub="6 Mo maximum" file=${cv} onFile=${f => { setCv(f); setCvImg(null); }} />` : html`<${Upload} id="af-cv-img" icon="file" label="Photo de mon CV" sub="Photo nette de chaque page" preview=${cvPrev} max=${1800} onFile=${(b, u) => { setCvImg(b); setCvPrev(u); setCv(null); }} />`}
-        <button type="button" class="link" style="font-size:13px;margin-top:6px" onClick=${() => setCvMode(cvMode === "pdf" ? "img" : "pdf")}>${cvMode === "pdf" ? "Je n'ai pas de PDF : envoyer une photo" : "Envoyer plutôt un PDF"}</button><//>
+      <${Field} label="CV" req>${cvMode === "profil" ? html`<div class="row card" style="gap:10px"><${Icon} n="file" s=${20} c="#8E6A1C" /><span class="grow small"><b>Le CV de mon profil sera joint</b><br /><span class="muted">${me.cv_at ? "Mis à jour le " + new Date(me.cv_at).toLocaleDateString("fr-FR") : ""}</span></span><button type="button" class="link" style="font-size:13px" onClick=${() => openCvFile(me.cv_path)}>Voir</button></div>` : cvMode === "pdf" ? html`<${PdfUpload} id="af-cv" label="Joindre mon CV en PDF" sub="6 Mo maximum" file=${cv} onFile=${f => { setCv(f); setCvImg(null); }} />` : html`<${Upload} id="af-cv-img" icon="file" label="Photo de mon CV" sub="Photo nette de chaque page" preview=${cvPrev} max=${1800} onFile=${(b, u) => { setCvImg(b); setCvPrev(u); setCv(null); }} />`}
+        <span class="row" style="gap:14px;flex-wrap:wrap;margin-top:6px">${cvMode === "profil" ? html`<button type="button" class="link" style="font-size:13px" onClick=${() => setCvMode("pdf")}>Joindre un autre CV pour cette offre</button>` : html`<button type="button" class="link" style="font-size:13px" onClick=${() => setCvMode(cvMode === "pdf" ? "img" : "pdf")}>${cvMode === "pdf" ? "Je n'ai pas de PDF : envoyer une photo" : "Envoyer plutôt un PDF"}</button>${me.cv_path && html`<button type="button" class="link" style="font-size:13px" onClick=${() => setCvMode("profil")}>Utiliser le CV de mon profil</button>`}`}</span><//>
       <${Field} label="Lettre de motivation" hint="Facultatif.">${ltMode === "pdf" ? html`<${PdfUpload} id="af-lt" label="Joindre ma lettre en PDF" sub="6 Mo maximum" file=${lt} onFile=${f => { setLt(f); setLtImg(null); }} />` : html`<${Upload} id="af-lt-img" icon="file" label="Photo de ma lettre" sub="Photo nette" preview=${ltPrev} max=${1800} onFile=${(b, u) => { setLtImg(b); setLtPrev(u); setLt(null); }} />`}
         <button type="button" class="link" style="font-size:13px;margin-top:6px" onClick=${() => setLtMode(ltMode === "pdf" ? "img" : "pdf")}>${ltMode === "pdf" ? "Envoyer une photo à la place" : "Envoyer plutôt un PDF"}</button><//>
       <${Field} label="Photo professionnelle" hint="Facultatif : photo de type identité, en buste, sur fond neutre."><${Upload} id="af-photo" icon="camera" label="Ajouter une photo" sub="Sinon, votre photo de profil est utilisée" preview=${phPrev} max=${900} onFile=${(b, u) => { setPh(b); setPhPrev(u); }} /><//>
@@ -2518,7 +2542,8 @@ function MyProfile() {
         <span class="row" style="gap:8px"><${Icon} n="mail" s=${17} c="#8E6A1C" />${S.session.user.email}</span>
       </div>
       <div class="row" style="gap:8px;margin-top:10px"><div class="stat"><b>${st.conns}</b><span>relations</span></div><div class="stat"><b>${st.posts}</b><span>publications</span></div><div class="stat"><b>${st.prods}</b><span>annonces Joyau</span></div></div>
-      <button class="btn btn-ink btn-block" style="margin-top:6px" onClick=${() => push("editProfile")}><${Icon} n="edit" s=${18} />Modifier mon profil</button>
+      <div class="row" style="gap:8px;margin-top:6px"><button class="btn btn-ink grow" onClick=${() => push("editProfile")}><${Icon} n="edit" s=${18} />Modifier mon profil</button><${CvButton} p=${me} cls="btn btn-line" /></div>
+      ${!me.cv_path && html`<button class="link" style="font-size:13.5px;align-self:flex-start" onClick=${() => push("editProfile")}>+ Ajouter mon CV</button>`}
     </div>
     <div class="ov-body" style="padding-top:12px">
       <button class="menu-row" onClick=${openShop}><span class="ic" style="background:#FFC93C"><${Bag} s=${24} /></span><span class="grow">Ma boutique Joyau<br /><span class="tiny muted" style="font-weight:500">Vendre aux acheteurs de Joyau</span></span><${Icon} n="arrow" s=${18} c="#63666F" /></button>
@@ -2556,6 +2581,7 @@ function EditProfile() {
       <${Field} label="Présentation"><textarea id="ep-bio" class="input" value=${f.bio} onInput=${set("bio")} placeholder="Quelques mots sur vous et votre métier"></textarea><//>
       <${Field} label="Église" req><input id="ep-eglise" class="input" value=${f.eglise} onInput=${set("eglise")} /><//>
       <${Field} label="Assemblée" req><input id="ep-ass" class="input" value=${f.assemblee} onInput=${set("assemblee")} /><//>
+      <${CvBox} />
       <${Field} label="Ville"><input id="ep-ville" class="input" value=${f.ville} onInput=${set("ville")} /><//>
       <${Field} label="Téléphone" req><input id="ep-tel" class="input" inputmode="tel" value=${f.tel} onInput=${set("tel")} /><//>
       <${Field} label="WhatsApp" hint="Visible par vos relations uniquement."><input id="ep-wa" class="input" inputmode="tel" value=${f.whatsapp} onInput=${set("whatsapp")} /><//>

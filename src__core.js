@@ -105,6 +105,29 @@ async function uploadRaw(bucket, file, name, ext, type) {
   return path;
 }
 function publicUrl(bucket, path) { return sb.storage.from(bucket).getPublicUrl(path).data.publicUrl; }
+/* CV du profil : visible par tous les membres validés */
+async function openCvFile(path) { try { window.open(await signedUrl("cvs", path), "_blank", "noopener"); } catch (e) { fail(e); } }
+function CvButton({ p, cls }) { return p && p.cv_path ? html`<button class=${cls || "btn btn-line btn-sm grow"} onClick=${() => openCvFile(p.cv_path)}><${Icon} n="file" s=${17} />Voir le CV</button>` : null; }
+function CvBox() {
+  const me = S.me || {};
+  const [mode, setMode] = useState("pdf"); const [busy, setBusy] = useState(false);
+  const save = async (file, isPdf) => {
+    setBusy(true);
+    try { const path = isPdf ? await uploadRaw("cvs", file, "cv-profil", "pdf", "application/pdf") : await uploadFile("cvs", file, "cv-profil"); await q(sb.from("profiles").update({ cv_path: path, cv_at: new Date().toISOString() }).eq("id", uid())); await loadMe(); refresh(); toast("CV enregistré sur votre profil."); }
+    catch (e) { fail(e); }
+    setBusy(false);
+  };
+  const remove = () => openSheet("confirm", { title: "Retirer votre CV ?", text: "Il ne sera plus visible sur votre profil. Les candidatures déjà envoyées gardent leur CV.", ok: "Retirer", fn: async () => { await q(sb.from("profiles").update({ cv_path: "", cv_at: null }).eq("id", uid())); await loadMe(); toast("CV retiré du profil."); } });
+  return html`<div class="card col" style="gap:10px">
+    <b>Mon CV</b>
+    <span class="small muted" style="margin-top:-6px;line-height:1.45">Visible par tous les membres de Force Chrétienne, et joint automatiquement quand vous postulez à une offre.</span>
+    ${me.cv_path && html`<div class="row" style="gap:10px"><span class="logo-sq" style="background:var(--gold-soft);color:#8E6A1C;width:42px;height:42px"><${Icon} n="file" s=${20} c="#8E6A1C" /></span><span class="grow small"><b>CV en ligne</b><br /><span class="muted">${me.cv_at ? "Mis à jour le " + new Date(me.cv_at).toLocaleDateString("fr-FR") : ""}</span></span><button class="link" style="font-size:13px" onClick=${() => openCvFile(me.cv_path)}>Voir</button><button class="link" style="font-size:13px;color:#B91C1C" onClick=${remove}>Retirer</button></div>`}
+    ${busy ? html`<div class="row small muted" style="gap:8px"><span class="spin sm"></span>Envoi du CV…</div>`
+      : mode === "pdf" ? html`<${PdfUpload} id="ep-cv" label=${me.cv_path ? "Remplacer par un nouveau PDF" : "Ajouter mon CV en PDF"} sub="6 Mo maximum" onFile=${f => save(f, true)} />`
+      : html`<${Upload} id="ep-cv-img" icon="file" label=${me.cv_path ? "Remplacer par une photo" : "Photo de mon CV"} sub="Photo nette de la page" max=${1800} onFile=${b => save(b, false)} />`}
+    <button type="button" class="link" style="font-size:13px;align-self:flex-start" onClick=${() => setMode(mode === "pdf" ? "img" : "pdf")}>${mode === "pdf" ? "Je n'ai pas de PDF : envoyer une photo" : "Envoyer plutôt un PDF"}</button>
+  </div>`;
+}
 async function signedUrl(bucket, path) { const d = await q(sb.storage.from(bucket).createSignedUrl(path, 600)); return d.signedUrl; }
 
 /* Formats */

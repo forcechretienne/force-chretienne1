@@ -210,6 +210,7 @@ function Profile({ id }) {
           : html`<button class="btn btn-ink btn-sm grow" onClick=${() => connect(id)}>Se connecter</button>`}
         <button class="btn btn-gold btn-sm grow" onClick=${() => openChat(id)}><${Icon} n="chat" s=${17} />Message</button>
       </div>
+      ${m.cv_path && html`<div class="row" style="margin-top:8px"><${CvButton} p=${m} /></div>`}
     </div>
     <div class="ov-body" style="padding-top:8px">
       ${(servs.data || []).map(s => html`<div key=${s.id} class="card" style="margin-top:12px"><span class="kind-tag">Service proposé</span><p class="bold" style="margin-top:6px">${s.title}</p><p class="small muted" style="margin-top:4px">${s.price}</p></div>`)}

@@ -1236,5 +1236,27 @@ create policy "fc cartes et cv prives" on storage.objects for select to authenti
 
 select 'candidatures OK' as resultat;
 
+-- ---------------------------------------------------------------------
+-- 25. CV sur le profil, visible par tous les membres validés
+-- ---------------------------------------------------------------------
+alter table public.profiles add column if not exists cv_path text not null default '';
+alter table public.profiles add column if not exists cv_at timestamptz;
+
+drop policy if exists "fc cartes et cv prives" on storage.objects;
+create policy "fc cartes et cv prives" on storage.objects for select to authenticated
+  using (
+    bucket_id in ('cards','cvs') and (
+      (storage.foldername(name))[1] = auth.uid()::text
+      or public.is_admin()
+      or (bucket_id = 'cvs' and exists (
+        select 1 from public.applications a join public.jobs j on j.id = a.job_id
+        where storage.objects.name in (a.cv_path, a.letter_path, a.photo_path) and j.author = auth.uid()))
+      or (bucket_id = 'cvs' and public.is_active() and exists (
+        select 1 from public.profiles p where p.cv_path <> '' and p.cv_path = storage.objects.name and p.status = 'active'))
+    )
+  );
+
+select 'cv du profil OK' as resultat;
+
 -- Fin. Vérification : la requête suivante doit afficher les deux e-mails administrateurs.
 select email as administrateurs from public.admin_emails;
