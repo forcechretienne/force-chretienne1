@@ -376,12 +376,12 @@ function Nav() {
 function OverlayView({ o }) {
   switch (o.type) {
     case "profile": return html`<${Profile} id=${o.id} />`;
-    case "compose": return html`<${Compose} kind=${o.kind} />`;
+    case "compose": return html`<${Compose} kind=${o.kind} edit=${o.edit} />`;
     case "chat": return html`<${Chat} id=${o.id} />`;
     case "notifs": return html`<${Notifs} />`;
-    case "jobForm": return html`<${JobForm} />`;
-    case "servForm": return html`<${ServForm} />`;
-    case "dealForm": return html`<${DealForm} />`;
+    case "jobForm": return html`<${JobForm} edit=${o.edit} />`;
+    case "servForm": return html`<${ServForm} edit=${o.edit} />`;
+    case "dealForm": return html`<${DealForm} edit=${o.edit} />`;
     case "product": return html`<${Product} id=${o.id} />`;
     case "seller": return html`<${Seller} id=${o.id} />`;
     case "favs": return html`<${Favs} />`;

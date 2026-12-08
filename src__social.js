@@ -38,6 +38,7 @@ function PostCard({ p }) {
       <button style="border:0;background:none;padding:0" aria-label=${"Profil de " + fullName(m)} onClick=${() => push("profile", { id: p.author })}><${Avatar} p=${m} size=${46} /></button>
       <span class="grow" style="min-width:0"><b style="font-size:15px">${fullName(m)}</b><${Verified} /><br /><span class="tiny muted">${jobLine(m)} · ${ago(p.created_at)}</span></span>
       ${p.kind !== "Publication" && html`<span class="pill pill-gold">${p.kind}</span>`}
+      ${p.author === uid() && html`<button class="icon-btn" style="width:34px;height:34px;background:none" aria-label="Modifier la publication" onClick=${() => push("compose", { edit: p })}><${Icon} n="edit" s=${17} c="#63666F" /></button>`}
       ${(p.author === uid() || isAdmin()) && html`<button class="icon-btn" style="width:34px;height:34px;background:none" aria-label="Supprimer la publication" onClick=${del}><${Icon} n="trash" s=${17} c="#63666F" /></button>`}
     </div>
     <p class="txt">${p.text}</p>
@@ -84,23 +85,24 @@ function HomeTab() {
   </div>`;
 }
 
-function Compose({ kind: k0 }) {
-  const [kind, setKind] = useState(k0 || "Publication");
-  const [text, setText] = useState("");
-  const [img, setImg] = useState(null); const [prev, setPrev] = useState("");
+function Compose({ kind: k0, edit }) {
+  const e0 = edit || {};
+  const [kind, setKind] = useState(e0.kind || k0 || "Publication");
+  const [text, setText] = useState(e0.text || "");
+  const [img, setImg] = useState(null); const [prev, setPrev] = useState(e0.image_url || "");
   const [busy, setBusy] = useState(false);
   const publish = async () => {
     if (!text.trim()) return;
     setBusy(true);
     try {
-      const image_url = img ? publicUrl("posts", await uploadFile("posts", img, "post")) : "";
-      await q(sb.from("posts").insert({ author: uid(), kind, text: text.trim(), image_url }));
-      UI.stack = []; UI.tab = "home"; refresh(); toast("Publication en ligne.");
+      const image_url = img ? publicUrl("posts", await uploadFile("posts", img, "post")) : (edit ? prev : "");
+      if (edit) { await q(sb.from("posts").update({ kind, text: text.trim(), image_url }).eq("id", edit.id)); back(); refresh(); toast("Publication modifiée."); }
+      else { await q(sb.from("posts").insert({ author: uid(), kind, text: text.trim(), image_url })); UI.stack = []; UI.tab = "home"; refresh(); toast("Publication en ligne."); }
     } catch (e) { fail(e); }
     setBusy(false);
   };
   return html`<div class="overlay">
-    <${OvHead} title="Nouvelle publication" right=${html`<${Busy} on=${busy} cls="btn btn-gold btn-sm" disabled=${!text.trim()} onClick=${publish}>Publier<//>`} />
+    <${OvHead} title=${edit ? "Modifier la publication" : "Nouvelle publication"} right=${html`<${Busy} on=${busy} cls="btn btn-gold btn-sm" disabled=${!text.trim()} onClick=${publish}>${edit ? "Enregistrer" : "Publier"}<//>`} />
     <div class="ov-body col" style="gap:16px">
       <div class="row"><${Avatar} p=${S.me} size=${46} /><span><b>${fullName(S.me)}</b><br /><span class="tiny muted">Visible par tous les membres</span></span></div>
       <div class="chips" style="margin:0;padding:0">${["Publication", "Témoignage", "Événement", "Annonce"].map(x => html`<button key=${x} class=${"chip" + (x === kind ? " on" : "")} onClick=${() => setKind(x)}>${x}</button>`)}</div>

@@ -94,3 +94,7 @@ Couleurs : Force Chrétienne = blanc, gris anthracite #23262D, or brillant ; Joy
 
 ## Barre du bas Force Chrétienne (déc. 2026)
 - Au centre : « + Publier » (cadre doré). Joyau s'ouvre par le bouton flottant jaune (logo Joyau). Le fil d'actualité n'affiche plus d'articles Joyau.
+
+## Modifier ses publications (déc. 2026)
+- Fil : crayon sur ses propres publications. Opportunités : « Modifier » sur ses offres d'emploi, services et affaires.
+- Une offre d'emploi en ligne modifiée par un membre repasse en validation (trigger jobs_guard) ; l'administrateur est notifié.

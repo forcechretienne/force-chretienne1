@@ -68,6 +68,7 @@ function JobSheet({ j }) {
         <b style="margin-top:4px">Candidatures reçues (${(received.data || []).length})</b>
         ${(received.data || []).map(a => html`<div key=${a.id} class="card col" style="gap:8px"><span class="row"><${Avatar} p=${a.a} size=${38} /><span class="grow"><b>${fullName(a.a)}</b><br /><span class="tiny muted">${jobLine(a.a)} · ${ago(a.created_at)}</span></span></span>${a.message && html`<p class="small" style="line-height:1.5;white-space:pre-wrap">${a.message}</p>`}
           <span class="row" style="gap:8px">${a.cv_path && html`<button class="btn btn-line btn-sm grow" onClick=${() => openCv(a.cv_path)}><${Icon} n="file" s=${16} />Voir le CV</button>`}<button class="btn btn-ink btn-sm grow" onClick=${() => { UI.sheet = null; openChat(a.applicant); }}>Écrire</button></span></div>`)}
+        <button class="btn btn-line btn-block" onClick=${() => { UI.sheet = null; push("jobForm", { edit: j }); }}><${Icon} n="edit" s=${17} />Modifier l'offre</button>
         <button class="btn btn-danger btn-block" onClick=${() => openSheet("confirm", { title: "Supprimer cette offre ?", text: "L'offre et ses candidatures seront supprimées.", ok: "Supprimer", fn: async () => { await q(sb.from("jobs").delete().eq("id", j.id)); toast("Offre supprimée."); } })}>Supprimer l'offre</button>`
         : applied ? html`<button class="btn btn-ghost btn-block" disabled><${Icon} n="check" s=${18} />Candidature déjà envoyée</button>`
         : html`<button class="btn btn-gold btn-block" onClick=${() => setApply(true)}>Postuler</button>`}
@@ -81,23 +82,27 @@ function JobSheet({ j }) {
   <//>`;
 }
 
-function JobForm() {
-  const [f, setF] = useState({ title: "", company: (S.me && S.me.entreprise) || "", place: "", contract: "CDI", salary: "", description: "" });
+function JobForm({ edit }) {
+  const e0 = edit || {};
+  const [f, setF] = useState({ title: e0.title || "", company: e0.company || (S.me && S.me.entreprise) || "", place: e0.place || "", contract: e0.contract || "CDI", salary: e0.salary || "", description: e0.description || "" });
   const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
   const set = k => e => setF(Object.assign({}, f, { [k]: e.target.value }));
   const submit = async () => {
     if (!f.title.trim() || !f.company.trim() || !f.place.trim() || !f.description.trim()) { setErr("Renseignez le poste, l'entreprise, le lieu et la description."); return; }
     setBusy(true);
     try {
-      await q(sb.from("jobs").insert({ author: uid(), title: f.title.trim(), company: f.company.trim(), place: f.place.trim(), contract: f.contract, salary: f.salary.trim() || "Selon profil", description: f.description.trim() }));
-      UI.stack = []; UI.opp = "jobs"; UI.tab = "opps"; refresh(); toast(isAdmin() ? "Offre publiée." : "Offre envoyée. Elle sera publiée après validation.");
+      const row = { title: f.title.trim(), company: f.company.trim(), place: f.place.trim(), contract: f.contract, salary: f.salary.trim() || "Selon profil", description: f.description.trim() };
+      if (edit) await q(sb.from("jobs").update(row).eq("id", edit.id));
+      else await q(sb.from("jobs").insert(Object.assign({ author: uid() }, row)));
+      UI.stack = []; UI.opp = "jobs"; UI.tab = "opps"; refresh();
+      toast(isAdmin() ? (edit ? "Offre modifiée." : "Offre publiée.") : edit ? (e0.status === "online" ? "Offre modifiée. Elle sera de nouveau visible après validation." : "Offre modifiée.") : "Offre envoyée. Elle sera publiée après validation.");
     } catch (e) { fail(e); }
     setBusy(false);
   };
   return html`<div class="overlay">
-    <${OvHead} title="Publier une offre d'emploi" />
+    <${OvHead} title=${edit ? "Modifier l'offre d'emploi" : "Publier une offre d'emploi"} />
     <div class="ov-body col" style="gap:14px">
-      <div class="demo-note" style="background:var(--gold-soft);color:#5B4612"><b>Validation obligatoire.</b> Chaque offre est vérifiée par l'administrateur avant d'être visible.</div>
+      ${!isAdmin() && html`<div class="demo-note" style="background:var(--gold-soft);color:#5B4612"><b>Validation obligatoire.</b> ${edit ? "Une offre modifiée est revérifiée par l'administrateur avant d'être de nouveau visible." : "Chaque offre est vérifiée par l'administrateur avant d'être visible."}</div>`}
       <${Field} label="Intitulé du poste" req><input id="jf-title" class="input" value=${f.title} onInput=${set("title")} placeholder="Assistant(e) commercial(e)" /><//>
       <${Field} label="Entreprise" req><input id="jf-company" class="input" value=${f.company} onInput=${set("company")} /><//>
       <${Field} label="Lieu" req><input id="jf-place" class="input" value=${f.place} onInput=${set("place")} placeholder="Abidjan, Cocody" /><//>
@@ -105,7 +110,7 @@ function JobForm() {
       <${Field} label="Salaire"><input id="jf-salary" class="input" value=${f.salary} onInput=${set("salary")} placeholder="Selon profil" /><//>
       <${Field} label="Description du poste" req><textarea id="jf-desc" class="input" value=${f.description} onInput=${set("description")} placeholder="Missions, profil recherché, comment postuler…"></textarea><//>
       ${err && html`<span class="err-msg">${err}</span>`}
-      <${Busy} on=${busy} onClick=${submit}>Envoyer pour validation<//>
+      <${Busy} on=${busy} onClick=${submit}>${edit ? "Enregistrer les modifications" : isAdmin() ? "Publier l'offre" : "Envoyer pour validation"}<//>
     </div>
   </div>`;
 }
@@ -126,7 +131,7 @@ function Services() {
         <p class="small muted" style="line-height:1.55;white-space:pre-wrap">${x.description}</p>
         <span class="row small" style="justify-content:space-between"><span class="row" style="gap:5px"><${Icon} n="pin" s=${15} c="#8E6A1C" />${x.zone}</span><b>${x.price}</b></span>
         ${x.author !== uid() ? html`<button class="btn btn-ink btn-sm btn-block" onClick=${() => openChat(x.author)}><${Icon} n="chat" s=${17} />Contacter</button>`
-          : html`<button class="btn btn-danger btn-sm" onClick=${() => openSheet("confirm", { title: "Retirer ce service ?", text: "Il ne sera plus visible par les membres.", ok: "Retirer", fn: async () => { await q(sb.from("services").delete().eq("id", x.id)); } })}>Retirer mon service</button>`}
+          : html`<span class="row" style="gap:8px"><button class="btn btn-line btn-sm grow" onClick=${() => push("servForm", { edit: x })}><${Icon} n="edit" s=${16} />Modifier</button><button class="btn btn-danger btn-sm grow" onClick=${() => openSheet("confirm", { title: "Retirer ce service ?", text: "Il ne sera plus visible par les membres.", ok: "Retirer", fn: async () => { await q(sb.from("services").delete().eq("id", x.id)); } })}>Retirer</button></span>`}
       </div>`)}
     </div>
     ${!s.loading && !list.length && html`<${Empty} icon="tool" title="Aucun service pour l'instant" text="Comptable, avocat, architecte, développeur… proposez vos compétences aux membres." />`}
@@ -150,25 +155,30 @@ function Deals() {
         <span class="tiny muted" style="padding:0 2px">${x.place} · ${fullName(x.a)}</span>
         <b style="font-family:var(--f-head);padding:0 2px">${x.price}</b>
         ${x.author !== uid() ? html`<button class="btn btn-ghost btn-sm" onClick=${() => openChat(x.author)}>Contacter</button>`
-          : html`<button class="btn btn-danger btn-sm" onClick=${() => openSheet("confirm", { title: "Retirer cette annonce ?", text: "Elle ne sera plus visible.", ok: "Retirer", fn: async () => { await q(sb.from("deals").delete().eq("id", x.id)); } })}>Retirer</button>`}
+          : html`<button class="btn btn-line btn-sm" onClick=${() => push("dealForm", { edit: x })}><${Icon} n="edit" s=${15} />Modifier</button><button class="btn btn-danger btn-sm" onClick=${() => openSheet("confirm", { title: "Retirer cette annonce ?", text: "Elle ne sera plus visible.", ok: "Retirer", fn: async () => { await q(sb.from("deals").delete().eq("id", x.id)); } })}>Retirer</button>`}
       </div>`)}
     </div>
     ${!d.loading && !list.length && html`<${Empty} icon="brief" title="Aucune affaire dans cette catégorie" text="Terrain, véhicule, matériel ou partenariat : publiez la première annonce." />`}
   </div>`;
 }
 
-function ServForm() {
-  const [f, setF] = useState({ cat: "", title: "", description: "", zone: "", price: "" });
+function ServForm({ edit }) {
+  const e0 = edit || {};
+  const [f, setF] = useState({ cat: e0.cat || "", title: e0.title || "", description: e0.description || "", zone: e0.zone || "", price: e0.price || "" });
   const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
   const set = k => e => setF(Object.assign({}, f, { [k]: e.target.value }));
   const submit = async () => {
     if (!f.title.trim() || !f.cat.trim() || !f.description.trim()) { setErr("Renseignez le domaine, le titre et la description."); return; }
     setBusy(true);
-    try { await q(sb.from("services").insert({ author: uid(), cat: f.cat.trim(), title: f.title.trim(), description: f.description.trim(), zone: f.zone.trim() || "À préciser", price: f.price.trim() || "Sur devis" })); UI.stack = []; UI.opp = "services"; UI.tab = "opps"; refresh(); toast("Votre service est en ligne."); }
+    try {
+      const row = { cat: f.cat.trim(), title: f.title.trim(), description: f.description.trim(), zone: f.zone.trim() || "À préciser", price: f.price.trim() || "Sur devis" };
+      if (edit) await q(sb.from("services").update(row).eq("id", edit.id)); else await q(sb.from("services").insert(Object.assign({ author: uid() }, row)));
+      UI.stack = []; UI.opp = "services"; UI.tab = "opps"; refresh(); toast(edit ? "Service modifié." : "Votre service est en ligne.");
+    }
     catch (e) { fail(e); }
     setBusy(false);
   };
-  return html`<div class="overlay"><${OvHead} title="Proposer un service" />
+  return html`<div class="overlay"><${OvHead} title=${edit ? "Modifier mon service" : "Proposer un service"} />
     <div class="ov-body col" style="gap:14px">
       <${Field} label="Domaine" req><input id="sf-cat" class="input" value=${f.cat} onInput=${set("cat")} placeholder="Comptabilité, Juridique, BTP…" /><//>
       <${Field} label="Titre du service" req><input id="sf-title" class="input" value=${f.title} onInput=${set("title")} /><//>
@@ -176,25 +186,27 @@ function ServForm() {
       <${Field} label="Zone d'intervention"><input id="sf-zone" class="input" value=${f.zone} onInput=${set("zone")} placeholder="Abidjan et à distance" /><//>
       <${Field} label="Tarif"><input id="sf-price" class="input" value=${f.price} onInput=${set("price")} placeholder="Sur devis" /><//>
       ${err && html`<span class="err-msg">${err}</span>`}
-      <${Busy} on=${busy} onClick=${submit}>Publier mon service<//>
+      <${Busy} on=${busy} onClick=${submit}>${edit ? "Enregistrer les modifications" : "Publier mon service"}<//>
     </div></div>`;
 }
-function DealForm() {
-  const [f, setF] = useState({ cat: "Immobilier", title: "", price: "", place: "" });
-  const [photo, setPhoto] = useState(null); const [prev, setPrev] = useState("");
+function DealForm({ edit }) {
+  const e0 = edit || {};
+  const [f, setF] = useState({ cat: e0.cat || "Immobilier", title: e0.title || "", price: e0.price || "", place: e0.place || "" });
+  const [photo, setPhoto] = useState(null); const [prev, setPrev] = useState(e0.photo_url || "");
   const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
   const set = k => e => setF(Object.assign({}, f, { [k]: e.target.value }));
   const submit = async () => {
     if (!f.title.trim() || !f.place.trim()) { setErr("Renseignez le titre et le lieu."); return; }
     setBusy(true);
     try {
-      const photo_url = photo ? publicUrl("deals", await uploadFile("deals", photo, "affaire")) : "";
-      await q(sb.from("deals").insert({ author: uid(), cat: f.cat, title: f.title.trim(), price: f.price.trim() || "Prix à débattre", place: f.place.trim(), photo_url }));
-      UI.stack = []; UI.opp = "deals"; UI.tab = "opps"; refresh(); toast("Votre annonce est en ligne.");
+      const photo_url = photo ? publicUrl("deals", await uploadFile("deals", photo, "affaire")) : (edit ? prev : "");
+      const row = { cat: f.cat, title: f.title.trim(), price: f.price.trim() || "Prix à débattre", place: f.place.trim(), photo_url };
+      if (edit) await q(sb.from("deals").update(row).eq("id", edit.id)); else await q(sb.from("deals").insert(Object.assign({ author: uid() }, row)));
+      UI.stack = []; UI.opp = "deals"; UI.tab = "opps"; refresh(); toast(edit ? "Annonce modifiée." : "Votre annonce est en ligne.");
     } catch (e) { fail(e); }
     setBusy(false);
   };
-  return html`<div class="overlay"><${OvHead} title="Publier une affaire" />
+  return html`<div class="overlay"><${OvHead} title=${edit ? "Modifier l'annonce" : "Publier une affaire"} />
     <div class="ov-body col" style="gap:14px">
       <${Field} label="Catégorie"><div class="chips" style="margin:0;padding:0;flex-wrap:wrap">${["Immobilier", "Véhicule", "Matériel", "Partenariat"].map(x => html`<button key=${x} class=${"chip" + (f.cat === x ? " on" : "")} onClick=${() => setF(Object.assign({}, f, { cat: x }))}>${x}</button>`)}</div><//>
       <${Field} label="Titre" req><input id="df-title" class="input" value=${f.title} onInput=${set("title")} placeholder="Terrain 600 m² avec ACD" /><//>
@@ -202,6 +214,6 @@ function DealForm() {
       <${Field} label="Lieu" req><input id="df-place" class="input" value=${f.place} onInput=${set("place")} placeholder="Bingerville" /><//>
       <${Field} label="Photo"><${Upload} id="df-photo" icon="photo" label="Ajouter une photo" sub="Facultatif" preview=${prev} onFile=${(b, u) => { setPhoto(b); setPrev(u); }} /><//>
       ${err && html`<span class="err-msg">${err}</span>`}
-      <${Busy} on=${busy} onClick=${submit}>Publier l'annonce<//>
+      <${Busy} on=${busy} onClick=${submit}>${edit ? "Enregistrer les modifications" : "Publier l'annonce"}<//>
     </div></div>`;
 }
