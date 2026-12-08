@@ -25,7 +25,7 @@ const fetchProducts = () => q(sb.from("products").select(PROD_SEL).eq("status", 
 function runAct(a) {
   if (a.product) push("product", { id: a.product });
   else if (a.shop) openShop();
-  else if (a.cat) { UI.jcat = a.cat; rerender(); setTimeout(() => { const el = document.getElementById("j-annonces"); if (el) el.scrollIntoView({ behavior: "smooth" }); }, 40); }
+  else if (a.cat) { UI.jcat = a.cat; if (a.cat !== "Tout") armBack(); rerender(); setTimeout(() => { const el = document.getElementById("j-annonces"); if (el) el.scrollIntoView({ behavior: "smooth" }); }, 40); }
 }
 /* Vendre sur Joyau : ouvert à tous (compte vendeur), la boutique est validée par l'administrateur */
 function openShop() {
@@ -295,7 +295,7 @@ function JoyauTop({ hasShop }) {
       <button class="icon-btn" style="background:var(--j-soft)" aria-label=${"Mes favoris" + (n ? ", " + n : "")} onClick=${() => push("favs")}><${Icon} n="heart" s=${20} c="#0B1B3F" />${n ? html`<span class="badge">${n}</span>` : ""}</button>
       <button class="btn btn-sm" style="background:#D62839;color:#fff;padding:0 12px" onClick=${openShop}><${Icon} n="store" s=${17} />${hasShop ? "Mon espace" : "Vendre"}</button>
     </div>
-    <div class="search"><${Icon} n="search" s=${19} c="#55607A" /><input id="j-q" class="input" style="background:var(--j-soft)" value=${UI.jq || ""} onInput=${e => { UI.jq = e.target.value; rerender(); }} placeholder="Rechercher un produit, un service, un bien…" /></div>
+    <div class="search"><${Icon} n="search" s=${19} c="#55607A" /><input id="j-q" class="input" style="background:var(--j-soft)" value=${UI.jq || ""} onInput=${e => { UI.jq = e.target.value; if (UI.jq) armBack(); rerender(); }} placeholder="Rechercher un produit, un service, un bien…" /></div>
   </div>`;
 }
 
@@ -312,7 +312,7 @@ function JoyauTab() {
   const inCat = (qq && cat === "Tout" ? all : online).filter(p => (cat === "Tout" || p.cat === cat) && match(p));
   const filtering = cat !== "Tout" && cat !== "Services" && cat !== "Immobilier";
   const list = filtering ? applyFilters(inCat, cat, UI.jf || {}) : inCat;
-  const setCat = c => { UI.jcat = c; UI.jf = {}; UI.jmg = "Tout"; UI.jmt = "Tout"; rerender(); };
+  const setCat = c => { UI.jcat = c; UI.jf = {}; UI.jmg = "Tout"; UI.jmt = "Tout"; if (c !== "Tout") armBack(); rerender(); };
   const searching = qq || cat !== "Tout";
   const shopsMap = {};
   online.forEach(p => { if (p.shops) { const s = shopsMap[p.shops.id] || (shopsMap[p.shops.id] = { shop: p.shops, items: [] }); if (s.items.length < 2) s.items.push(p); } });

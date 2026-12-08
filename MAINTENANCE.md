@@ -114,3 +114,7 @@ Couleurs : Force Chrétienne = blanc, gris anthracite #23262D, or brillant ; Joy
 - applications.details (coordonnées, situation, expérience, diplôme, compétences, langues, permis, disponibilité, prétentions), letter_path, photo_path.
 - CV obligatoire en PDF ou photo ; lettre et photo professionnelle facultatives (bucket privé cvs, lisible par l'auteur de l'offre).
 - Repère « Correspond au niveau demandé » si diplôme et expérience atteignent ceux de l'offre.
+
+## Profil et bouton retour (déc. 2026)
+- Profil : âge retiré ; « Domaine d'activité » (colonne secteur) obligatoire à l'inscription et à la modification ; entreprise / administration affichée sur le profil.
+- Bouton retour du téléphone : ferme la fenêtre ouverte, puis revient à l'accueil (armBack / onHardBack dans src__core.js) ; à l'accueil, un nouvel appui quitte l'application.

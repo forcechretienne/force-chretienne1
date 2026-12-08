@@ -183,7 +183,7 @@ function Signup() {
 function ProfileSetup({ redo, upgrade }) {
   const me = S.me || {};
   const [step, setStep] = useState(redo ? 1 : 0);
-  const [f, setF] = useState({ nom: me.nom || "", prenoms: me.prenoms || "", naissance: me.naissance || "", profession: me.profession || "", entreprise: me.entreprise || "", eglise: me.eglise || "", assemblee: me.assemblee || "", ville: me.ville || "", tel: me.tel || "", whatsapp: me.whatsapp || "", accept: !!redo });
+  const [f, setF] = useState({ nom: me.nom || "", prenoms: me.prenoms || "", naissance: me.naissance || "", profession: me.profession || "", secteur: me.secteur || "", entreprise: me.entreprise || "", eglise: me.eglise || "", assemblee: me.assemblee || "", ville: me.ville || "", tel: me.tel || "", whatsapp: me.whatsapp || "", accept: !!redo });
   const [photo, setPhoto] = useState(null); const [photoPrev, setPhotoPrev] = useState(me.photo_url || "");
   const [carteMode, setCarteMode] = useState("photos");
   const [carte, setCarte] = useState(null); const [cartePrev, setCartePrev] = useState("");
@@ -191,7 +191,7 @@ function ProfileSetup({ redo, upgrade }) {
   const [pdf, setPdf] = useState(null);
   const [errs, setErrs] = useState({}); const [busy, setBusy] = useState(false);
   const set = k => e => setF(Object.assign({}, f, { [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value }));
-  const need = [["nom", "prenoms", "naissance", "photo"], ["profession", "eglise", "assemblee", "carte"], ["tel", "accept"]];
+  const need = [["nom", "prenoms", "naissance", "photo"], ["profession", "secteur", "eglise", "assemblee", "carte"], ["tel", "accept"]];
   const next = async () => {
     const e = {};
     need[step].forEach(k => {
@@ -214,7 +214,7 @@ function ProfileSetup({ redo, upgrade }) {
       let carte_path = me.carte_path || "", carte_verso_path = me.carte_verso_path || "";
       if (carteMode === "pdf" && pdf) { carte_path = await uploadRaw("cards", pdf, "carte", "pdf", "application/pdf"); carte_verso_path = ""; }
       else if (carte && verso) { carte_path = await uploadFile("cards", carte, "carte-recto"); carte_verso_path = await uploadFile("cards", verso, "carte-verso"); }
-      const row = { id: uid(), account_type: "member", nom: f.nom.trim().toUpperCase(), prenoms: f.prenoms.trim(), naissance: f.naissance || null, profession: f.profession.trim(), entreprise: f.entreprise.trim(), eglise: f.eglise.trim(), assemblee: f.assemblee.trim(), ville: f.ville.trim(), tel: f.tel.trim(), whatsapp: f.whatsapp.trim(), mail: S.session.user.email, photo_url, carte_path, carte_verso_path };
+      const row = { id: uid(), account_type: "member", nom: f.nom.trim().toUpperCase(), prenoms: f.prenoms.trim(), naissance: f.naissance || null, profession: f.profession.trim(), secteur: f.secteur.trim(), entreprise: f.entreprise.trim(), eglise: f.eglise.trim(), assemblee: f.assemblee.trim(), ville: f.ville.trim(), tel: f.tel.trim(), whatsapp: f.whatsapp.trim(), mail: S.session.user.email, photo_url, carte_path, carte_verso_path };
       if (S.me) await q(sb.from("profiles").update(row).eq("id", uid()));
       else await q(sb.from("profiles").insert(row));
       await loadMe(); UI.start = ""; S.guest = false; refresh();
@@ -236,7 +236,8 @@ function ProfileSetup({ redo, upgrade }) {
         <${Field} label="Photo de profil" req err=${errs.photo}><${Upload} id="pf-photo" label="Ajouter votre photo" sub="Visage bien visible, de face" preview=${photoPrev} max=${500} onFile=${(b, u) => { setPhoto(b); setPhotoPrev(u); }} /><//>`}
       ${step === 1 && html`
         ${redo && html`<div class="demo-note" style="background:var(--warn-soft);color:var(--warn)">Votre adhésion n'a pas pu être validée. Vérifiez vos informations et envoyez le recto et le verso de votre carte de membre à jour.</div>`}
-        <${Field} label="Profession" req err=${errs.profession}><input id="pf-profession" class=${"input" + (errs.profession ? " err" : "")} value=${f.profession} onInput=${set("profession")} placeholder="Responsable commercial" /><//>
+        <${Field} label="Profession" req err=${errs.profession}><input id="pf-profession" class=${"input" + (errs.profession ? " err" : "")} value=${f.profession} onInput=${set("profession")} placeholder="Ex. Entrepreneur, Responsable commercial" /><//>
+        <${Field} label="Domaine d'activité" req err=${errs.secteur} hint="Votre domaine : un entrepreneur dans quoi ? Choisissez dans la liste ou écrivez-le."><${SecteurInput} id="pf-secteur" value=${f.secteur} onInput=${set("secteur")} err=${errs.secteur} /><//>
         <${Field} label="Entreprise / Administration" hint="Entreprise privée, administration publique, ONG ou activité indépendante. Facultatif."><input id="pf-entreprise" class="input" value=${f.entreprise} onInput=${set("entreprise")} placeholder="Ex. Groupe Horizon, Ministère de la Santé…" /><//>
         <${Field} label="Église" req err=${errs.eglise}><input id="pf-eglise" class=${"input" + (errs.eglise ? " err" : "")} value=${f.eglise} onInput=${set("eglise")} placeholder="Église Évangélique Bethel" /><//>
         <${Field} label="Assemblée" req err=${errs.assemblee}><input id="pf-assemblee" class=${"input" + (errs.assemblee ? " err" : "")} value=${f.assemblee} onInput=${set("assemblee")} placeholder="Assemblée de Cocody Angré" /><//>

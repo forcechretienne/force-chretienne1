@@ -30,14 +30,14 @@ function MyProfile() {
         <input id="me-photo" type="file" accept="image/*" class="sr" onChange=${changePhoto} />
       </label>
       <h2 style="font-size:24px">${fullName(me)}<${Verified} s=${18} />${isAdmin() && html` <span class="pill pill-gold" style="vertical-align:4px">Admin</span>`}</h2>
-      <p class="muted">${jobLine(me)}</p>
+      <p class="muted">${me.profession}${me.secteur ? " · " + me.secteur : ""}</p>
       ${me.bio && html`<p style="line-height:1.55;font-size:14.5px">${me.bio}</p>`}
       <div class="col small" style="gap:7px;margin-top:2px">
+        ${me.entreprise && html`<span class="row" style="gap:8px"><${Icon} n="brief" s=${17} c="#8E6A1C" />${me.entreprise}</span>`}
         <span class="row" style="gap:8px"><${Icon} n="church" s=${17} c="#8E6A1C" />${me.eglise}, ${me.assemblee}</span>
         ${me.ville && html`<span class="row" style="gap:8px"><${Icon} n="pin" s=${17} c="#8E6A1C" />${me.ville}</span>`}
         ${(me.whatsapp || me.tel) && html`<span class="row" style="gap:8px"><${Icon} n="phone" s=${17} c="#8E6A1C" />${me.whatsapp || me.tel}</span>`}
         <span class="row" style="gap:8px"><${Icon} n="mail" s=${17} c="#8E6A1C" />${S.session.user.email}</span>
-        ${age && html`<span class="row" style="gap:8px"><${Icon} n="calendar" s=${17} c="#8E6A1C" />${age} ans</span>`}
       </div>
       <div class="row" style="gap:8px;margin-top:10px"><div class="stat"><b>${st.conns}</b><span>relations</span></div><div class="stat"><b>${st.posts}</b><span>publications</span></div><div class="stat"><b>${st.prods}</b><span>annonces Joyau</span></div></div>
       <button class="btn btn-ink btn-block" style="margin-top:6px" onClick=${() => push("editProfile")}><${Icon} n="edit" s=${18} />Modifier mon profil</button>
@@ -58,11 +58,11 @@ function MyProfile() {
 
 function EditProfile() {
   const me = S.me;
-  const [f, setF] = useState({ nom: me.nom, prenoms: me.prenoms, profession: me.profession, entreprise: me.entreprise || "", bio: me.bio || "", eglise: me.eglise, assemblee: me.assemblee, ville: me.ville || "", tel: me.tel || "", whatsapp: me.whatsapp || "" });
+  const [f, setF] = useState({ nom: me.nom, prenoms: me.prenoms, profession: me.profession, secteur: me.secteur || "", entreprise: me.entreprise || "", bio: me.bio || "", eglise: me.eglise, assemblee: me.assemblee, ville: me.ville || "", tel: me.tel || "", whatsapp: me.whatsapp || "" });
   const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
   const set = k => e => setF(Object.assign({}, f, { [k]: e.target.value }));
   const saveP = async () => {
-    if (!f.nom.trim() || !f.prenoms.trim() || !f.profession.trim() || !f.eglise.trim() || !f.assemblee.trim() || !f.tel.trim()) { setErr("Nom, prénoms, profession, église, assemblée et téléphone sont obligatoires."); return; }
+    if (!f.nom.trim() || !f.prenoms.trim() || !f.profession.trim() || !f.secteur.trim() || !f.eglise.trim() || !f.assemblee.trim() || !f.tel.trim()) { setErr("Nom, prénoms, profession, domaine d'activité, église, assemblée et téléphone sont obligatoires."); return; }
     if (f.tel.replace(/\D/g, "").length < 8) { setErr("Numéro de téléphone incomplet."); return; }
     setBusy(true);
     try { const row = {}; for (const k in f) row[k] = f[k].trim(); row.nom = row.nom.toUpperCase(); await q(sb.from("profiles").update(row).eq("id", uid())); await loadMe(); back(); refresh(); toast("Profil enregistré."); }
@@ -72,7 +72,8 @@ function EditProfile() {
   return html`<div class="overlay"><${OvHead} title="Modifier mon profil" />
     <div class="ov-body col" style="gap:14px">
       <div class="row" style="gap:10px;align-items:flex-start"><div class="grow"><${Field} label="Nom" req><input id="ep-nom" class="input" value=${f.nom} onInput=${set("nom")} /><//></div><div class="grow"><${Field} label="Prénoms" req><input id="ep-prenoms" class="input" value=${f.prenoms} onInput=${set("prenoms")} /><//></div></div>
-      <${Field} label="Profession" req><input id="ep-prof" class="input" value=${f.profession} onInput=${set("profession")} /><//>
+      <${Field} label="Profession" req><input id="ep-prof" class="input" value=${f.profession} onInput=${set("profession")} placeholder="Ex. Entrepreneur, Comptable, Médecin" /><//>
+      <${Field} label="Domaine d'activité" req hint="Précisez votre domaine : un entrepreneur dans quoi ? Choisissez dans la liste ou écrivez-le."><${SecteurInput} id="ep-secteur" value=${f.secteur} onInput=${set("secteur")} /><//>
       <${Field} label="Entreprise / Administration"><input id="ep-ent" class="input" value=${f.entreprise} onInput=${set("entreprise")} /><//>
       <${Field} label="Présentation"><textarea id="ep-bio" class="input" value=${f.bio} onInput=${set("bio")} placeholder="Quelques mots sur vous et votre métier"></textarea><//>
       <${Field} label="Église" req><input id="ep-eglise" class="input" value=${f.eglise} onInput=${set("eglise")} /><//>

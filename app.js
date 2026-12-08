@@ -12,7 +12,7 @@ for (const k in UNSPLASH) IMG[k] = "https://images.unsplash.com/" + UNSPLASH[k] 
 const CATS = ["Tout", "Immobilier", "Services", "Gastronomie", "Mode", "Téléphones", "Bijoux & Montres", "Beauté", "Électroménager", "Maison", "Informatique", "Auto & Moto", "Bébé"];
 /* Joyau : métiers des prestataires de services */
 const SERVICE_CATS = ["Plomberie", "Électricité", "Menuiserie", "Maçonnerie & BTP", "Peinture & décoration", "Froid & climatisation", "Faniko & pressing", "Couture", "Coiffure & beauté", "Traiteur & événementiel", "Cours & formation", "Informatique & dépannage", "Transport & déménagement", "Nettoyage", "Autre service"];
-const PROFILE_COLS = "id,nom,prenoms,profession,entreprise,photo_url,eglise,assemblee,ville,status,role";
+const PROFILE_COLS = "id,nom,prenoms,profession,secteur,entreprise,photo_url,eglise,assemblee,ville,status,role";
 
 /* Mode « Joyau seul » : ouvert par le lien /joyau (application Joyau installée à part) */
 const JOYAU_MODE = window.FC_MODE === "joyau";
@@ -31,10 +31,10 @@ const UI = { tab: "home", stack: [], sheet: null, toast: "", toastT: 0, start: "
 let REV = 0;
 let rerender = () => {};
 function refresh() { REV++; rerender(); }
-function go(tab) { UI.tab = tab; UI.stack = []; UI.sheet = null; rerender(); try { window.scrollTo(0, 0); } catch (e) {} }
-function push(type, data) { UI.stack.push(Object.assign({ type }, data || {})); UI.sheet = null; rerender(); }
+function go(tab) { UI.tab = tab; UI.stack = []; UI.sheet = null; armBack(); rerender(); try { window.scrollTo(0, 0); } catch (e) {} }
+function push(type, data) { UI.stack.push(Object.assign({ type }, data || {})); UI.sheet = null; armBack(); rerender(); }
 function back() { UI.stack.pop(); rerender(); }
-function openSheet(type, data) { UI.sheet = Object.assign({ type }, data || {}); rerender(); }
+function openSheet(type, data) { UI.sheet = Object.assign({ type }, data || {}); armBack(); rerender(); }
 function closeSheet() { UI.sheet = null; rerender(); }
 function toast(msg) { UI.toast = msg; clearTimeout(UI.toastT); UI.toastT = setTimeout(() => { UI.toast = ""; rerender(); }, 3000); rerender(); }
 function isMember() { return !!(S.me && S.me.status === "active" && S.me.account_type !== "seller"); }
@@ -124,7 +124,22 @@ function ago(d) {
 }
 function hhmm(d) { const x = new Date(d); return String(x.getHours()).padStart(2, "0") + ":" + String(x.getMinutes()).padStart(2, "0"); }
 function fullName(p) { return p ? (p.prenoms + " " + p.nom) : "Membre"; }
-function jobLine(p) { return p ? (p.profession + (p.entreprise ? " · " + p.entreprise : "")) : ""; }
+function jobLine(p) { return p ? ((p.profession || "") + (p.secteur ? " (" + p.secteur + ")" : "") + (p.entreprise ? " · " + p.entreprise : "")) : ""; }
+/* Domaines d'activité proposés (saisie libre possible) */
+const SECTEURS = ["Agriculture & Agroalimentaire", "Banque & Finance", "Assurance", "BTP & Immobilier", "Commerce & Distribution", "Communication & Marketing", "Comptabilité & Audit", "Droit & Justice", "Éducation & Formation", "Énergie & Mines", "Hôtellerie & Restauration", "Industrie", "Informatique & Télécoms", "Mode & Beauté", "ONG & Humanitaire", "Santé & Pharmacie", "Services publics & Administration", "Transport & Logistique", "Artisanat", "Ministère & Église"];
+function SecteurInput({ id, value, onInput, err }) { return html`<span><input id=${id} class=${"input" + (err ? " err" : "")} list=${id + "-l"} value=${value} onInput=${onInput} placeholder="Ex. Agroalimentaire, BTP, Santé…" /><datalist id=${id + "-l"}>${SECTEURS.map(x => html`<option key=${x} value=${x} />`)}</datalist></span>`; }
+/* Bouton « retour » du téléphone : ferme ce qui est ouvert, puis revient à l'accueil, au lieu de quitter l'application */
+let BACK_ARMED = false;
+function armBack() { if (BACK_ARMED) return; try { history.pushState({ fcBack: 1 }, ""); BACK_ARMED = true; } catch (e) {} }
+function onHardBack() {
+  BACK_ARMED = false;
+  if (UI.sheet) { UI.sheet = null; rerender(); armBack(); return; }
+  if (UI.stack.length) { UI.stack.pop(); rerender(); armBack(); return; }
+  if (JOYAU_MODE || UI.tab === "joyau") { if ((UI.jcat && UI.jcat !== "Tout") || UI.jq) { UI.jcat = "Tout"; UI.jq = ""; UI.jf = {}; rerender(); armBack(); return; } }
+  if (!JOYAU_MODE && UI.tab !== "home" && typeof isMember === "function" && isMember()) { UI.tab = "home"; rerender(); try { window.scrollTo(0, 0); } catch (e) {} armBack(); return; }
+  /* déjà à l'accueil : un nouvel appui sur retour quitte l'application */
+}
+try { addEventListener("popstate", onHardBack); } catch (e) {}
 function initials(name) { return String(name || "?").replace(/[^A-Za-zÀ-ÿ' -]/g, "").split(/[\s-]+/).filter(w => w.length > 1).slice(0, 2).map(w => w[0].toUpperCase()).join("") || "?"; }
 const AV_COLORS = [["#F3E7C6", "#5B4612"], ["#23262D", "#F6DC8A"], ["#E9E9EE", "#23262D"], ["#DCD3BD", "#3A3220"], ["#3A3D45", "#FFFFFF"], ["#F7EED6", "#8E6A1C"]];
 function avColor(id) { let n = 0; for (const c of String(id)) n += c.charCodeAt(0); return AV_COLORS[n % AV_COLORS.length]; }
@@ -493,7 +508,7 @@ function Signup() {
 function ProfileSetup({ redo, upgrade }) {
   const me = S.me || {};
   const [step, setStep] = useState(redo ? 1 : 0);
-  const [f, setF] = useState({ nom: me.nom || "", prenoms: me.prenoms || "", naissance: me.naissance || "", profession: me.profession || "", entreprise: me.entreprise || "", eglise: me.eglise || "", assemblee: me.assemblee || "", ville: me.ville || "", tel: me.tel || "", whatsapp: me.whatsapp || "", accept: !!redo });
+  const [f, setF] = useState({ nom: me.nom || "", prenoms: me.prenoms || "", naissance: me.naissance || "", profession: me.profession || "", secteur: me.secteur || "", entreprise: me.entreprise || "", eglise: me.eglise || "", assemblee: me.assemblee || "", ville: me.ville || "", tel: me.tel || "", whatsapp: me.whatsapp || "", accept: !!redo });
   const [photo, setPhoto] = useState(null); const [photoPrev, setPhotoPrev] = useState(me.photo_url || "");
   const [carteMode, setCarteMode] = useState("photos");
   const [carte, setCarte] = useState(null); const [cartePrev, setCartePrev] = useState("");
@@ -501,7 +516,7 @@ function ProfileSetup({ redo, upgrade }) {
   const [pdf, setPdf] = useState(null);
   const [errs, setErrs] = useState({}); const [busy, setBusy] = useState(false);
   const set = k => e => setF(Object.assign({}, f, { [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value }));
-  const need = [["nom", "prenoms", "naissance", "photo"], ["profession", "eglise", "assemblee", "carte"], ["tel", "accept"]];
+  const need = [["nom", "prenoms", "naissance", "photo"], ["profession", "secteur", "eglise", "assemblee", "carte"], ["tel", "accept"]];
   const next = async () => {
     const e = {};
     need[step].forEach(k => {
@@ -524,7 +539,7 @@ function ProfileSetup({ redo, upgrade }) {
       let carte_path = me.carte_path || "", carte_verso_path = me.carte_verso_path || "";
       if (carteMode === "pdf" && pdf) { carte_path = await uploadRaw("cards", pdf, "carte", "pdf", "application/pdf"); carte_verso_path = ""; }
       else if (carte && verso) { carte_path = await uploadFile("cards", carte, "carte-recto"); carte_verso_path = await uploadFile("cards", verso, "carte-verso"); }
-      const row = { id: uid(), account_type: "member", nom: f.nom.trim().toUpperCase(), prenoms: f.prenoms.trim(), naissance: f.naissance || null, profession: f.profession.trim(), entreprise: f.entreprise.trim(), eglise: f.eglise.trim(), assemblee: f.assemblee.trim(), ville: f.ville.trim(), tel: f.tel.trim(), whatsapp: f.whatsapp.trim(), mail: S.session.user.email, photo_url, carte_path, carte_verso_path };
+      const row = { id: uid(), account_type: "member", nom: f.nom.trim().toUpperCase(), prenoms: f.prenoms.trim(), naissance: f.naissance || null, profession: f.profession.trim(), secteur: f.secteur.trim(), entreprise: f.entreprise.trim(), eglise: f.eglise.trim(), assemblee: f.assemblee.trim(), ville: f.ville.trim(), tel: f.tel.trim(), whatsapp: f.whatsapp.trim(), mail: S.session.user.email, photo_url, carte_path, carte_verso_path };
       if (S.me) await q(sb.from("profiles").update(row).eq("id", uid()));
       else await q(sb.from("profiles").insert(row));
       await loadMe(); UI.start = ""; S.guest = false; refresh();
@@ -546,7 +561,8 @@ function ProfileSetup({ redo, upgrade }) {
         <${Field} label="Photo de profil" req err=${errs.photo}><${Upload} id="pf-photo" label="Ajouter votre photo" sub="Visage bien visible, de face" preview=${photoPrev} max=${500} onFile=${(b, u) => { setPhoto(b); setPhotoPrev(u); }} /><//>`}
       ${step === 1 && html`
         ${redo && html`<div class="demo-note" style="background:var(--warn-soft);color:var(--warn)">Votre adhésion n'a pas pu être validée. Vérifiez vos informations et envoyez le recto et le verso de votre carte de membre à jour.</div>`}
-        <${Field} label="Profession" req err=${errs.profession}><input id="pf-profession" class=${"input" + (errs.profession ? " err" : "")} value=${f.profession} onInput=${set("profession")} placeholder="Responsable commercial" /><//>
+        <${Field} label="Profession" req err=${errs.profession}><input id="pf-profession" class=${"input" + (errs.profession ? " err" : "")} value=${f.profession} onInput=${set("profession")} placeholder="Ex. Entrepreneur, Responsable commercial" /><//>
+        <${Field} label="Domaine d'activité" req err=${errs.secteur} hint="Votre domaine : un entrepreneur dans quoi ? Choisissez dans la liste ou écrivez-le."><${SecteurInput} id="pf-secteur" value=${f.secteur} onInput=${set("secteur")} err=${errs.secteur} /><//>
         <${Field} label="Entreprise / Administration" hint="Entreprise privée, administration publique, ONG ou activité indépendante. Facultatif."><input id="pf-entreprise" class="input" value=${f.entreprise} onInput=${set("entreprise")} placeholder="Ex. Groupe Horizon, Ministère de la Santé…" /><//>
         <${Field} label="Église" req err=${errs.eglise}><input id="pf-eglise" class=${"input" + (errs.eglise ? " err" : "")} value=${f.eglise} onInput=${set("eglise")} placeholder="Église Évangélique Bethel" /><//>
         <${Field} label="Assemblée" req err=${errs.assemblee}><input id="pf-assemblee" class=${"input" + (errs.assemblee ? " err" : "")} value=${f.assemblee} onInput=${set("assemblee")} placeholder="Assemblée de Cocody Angré" /><//>
@@ -793,9 +809,10 @@ function Profile({ id }) {
     <div style="padding:0 16px;margin-top:-46px;position:relative" class="col">
       <span style="border:4px solid #fff;border-radius:999px;align-self:flex-start"><${Avatar} p=${m} size=${92} /></span>
       <h2 style="font-size:23px">${fullName(m)}<${Verified} s=${18} /></h2>
-      <p class="muted">${jobLine(m)}</p>
+      <p class="muted">${m.profession}${m.secteur ? " · " + m.secteur : ""}</p>
       ${m.bio && html`<p style="line-height:1.55;font-size:14.5px">${m.bio}</p>`}
       <div class="col small" style="gap:6px;margin-top:2px">
+        ${m.entreprise && html`<span class="row" style="gap:8px"><${Icon} n="brief" s=${17} c="#8E6A1C" />${m.entreprise}</span>`}
         <span class="row" style="gap:8px"><${Icon} n="church" s=${17} c="#8E6A1C" />${m.eglise}, ${m.assemblee}</span>
         ${m.ville && html`<span class="row" style="gap:8px"><${Icon} n="pin" s=${17} c="#8E6A1C" />${m.ville}</span>`}
         ${cs.st === "conn" && (m.whatsapp || m.tel) && html`<span class="row" style="gap:8px"><${Icon} n="phone" s=${17} c="#8E6A1C" />${m.whatsapp || m.tel}</span>`}
@@ -1406,7 +1423,7 @@ const fetchProducts = () => q(sb.from("products").select(PROD_SEL).eq("status", 
 function runAct(a) {
   if (a.product) push("product", { id: a.product });
   else if (a.shop) openShop();
-  else if (a.cat) { UI.jcat = a.cat; rerender(); setTimeout(() => { const el = document.getElementById("j-annonces"); if (el) el.scrollIntoView({ behavior: "smooth" }); }, 40); }
+  else if (a.cat) { UI.jcat = a.cat; if (a.cat !== "Tout") armBack(); rerender(); setTimeout(() => { const el = document.getElementById("j-annonces"); if (el) el.scrollIntoView({ behavior: "smooth" }); }, 40); }
 }
 /* Vendre sur Joyau : ouvert à tous (compte vendeur), la boutique est validée par l'administrateur */
 function openShop() {
@@ -1676,7 +1693,7 @@ function JoyauTop({ hasShop }) {
       <button class="icon-btn" style="background:var(--j-soft)" aria-label=${"Mes favoris" + (n ? ", " + n : "")} onClick=${() => push("favs")}><${Icon} n="heart" s=${20} c="#0B1B3F" />${n ? html`<span class="badge">${n}</span>` : ""}</button>
       <button class="btn btn-sm" style="background:#D62839;color:#fff;padding:0 12px" onClick=${openShop}><${Icon} n="store" s=${17} />${hasShop ? "Mon espace" : "Vendre"}</button>
     </div>
-    <div class="search"><${Icon} n="search" s=${19} c="#55607A" /><input id="j-q" class="input" style="background:var(--j-soft)" value=${UI.jq || ""} onInput=${e => { UI.jq = e.target.value; rerender(); }} placeholder="Rechercher un produit, un service, un bien…" /></div>
+    <div class="search"><${Icon} n="search" s=${19} c="#55607A" /><input id="j-q" class="input" style="background:var(--j-soft)" value=${UI.jq || ""} onInput=${e => { UI.jq = e.target.value; if (UI.jq) armBack(); rerender(); }} placeholder="Rechercher un produit, un service, un bien…" /></div>
   </div>`;
 }
 
@@ -1693,7 +1710,7 @@ function JoyauTab() {
   const inCat = (qq && cat === "Tout" ? all : online).filter(p => (cat === "Tout" || p.cat === cat) && match(p));
   const filtering = cat !== "Tout" && cat !== "Services" && cat !== "Immobilier";
   const list = filtering ? applyFilters(inCat, cat, UI.jf || {}) : inCat;
-  const setCat = c => { UI.jcat = c; UI.jf = {}; UI.jmg = "Tout"; UI.jmt = "Tout"; rerender(); };
+  const setCat = c => { UI.jcat = c; UI.jf = {}; UI.jmg = "Tout"; UI.jmt = "Tout"; if (c !== "Tout") armBack(); rerender(); };
   const searching = qq || cat !== "Tout";
   const shopsMap = {};
   online.forEach(p => { if (p.shops) { const s = shopsMap[p.shops.id] || (shopsMap[p.shops.id] = { shop: p.shops, items: [] }); if (s.items.length < 2) s.items.push(p); } });
@@ -2489,14 +2506,14 @@ function MyProfile() {
         <input id="me-photo" type="file" accept="image/*" class="sr" onChange=${changePhoto} />
       </label>
       <h2 style="font-size:24px">${fullName(me)}<${Verified} s=${18} />${isAdmin() && html` <span class="pill pill-gold" style="vertical-align:4px">Admin</span>`}</h2>
-      <p class="muted">${jobLine(me)}</p>
+      <p class="muted">${me.profession}${me.secteur ? " · " + me.secteur : ""}</p>
       ${me.bio && html`<p style="line-height:1.55;font-size:14.5px">${me.bio}</p>`}
       <div class="col small" style="gap:7px;margin-top:2px">
+        ${me.entreprise && html`<span class="row" style="gap:8px"><${Icon} n="brief" s=${17} c="#8E6A1C" />${me.entreprise}</span>`}
         <span class="row" style="gap:8px"><${Icon} n="church" s=${17} c="#8E6A1C" />${me.eglise}, ${me.assemblee}</span>
         ${me.ville && html`<span class="row" style="gap:8px"><${Icon} n="pin" s=${17} c="#8E6A1C" />${me.ville}</span>`}
         ${(me.whatsapp || me.tel) && html`<span class="row" style="gap:8px"><${Icon} n="phone" s=${17} c="#8E6A1C" />${me.whatsapp || me.tel}</span>`}
         <span class="row" style="gap:8px"><${Icon} n="mail" s=${17} c="#8E6A1C" />${S.session.user.email}</span>
-        ${age && html`<span class="row" style="gap:8px"><${Icon} n="calendar" s=${17} c="#8E6A1C" />${age} ans</span>`}
       </div>
       <div class="row" style="gap:8px;margin-top:10px"><div class="stat"><b>${st.conns}</b><span>relations</span></div><div class="stat"><b>${st.posts}</b><span>publications</span></div><div class="stat"><b>${st.prods}</b><span>annonces Joyau</span></div></div>
       <button class="btn btn-ink btn-block" style="margin-top:6px" onClick=${() => push("editProfile")}><${Icon} n="edit" s=${18} />Modifier mon profil</button>
@@ -2517,11 +2534,11 @@ function MyProfile() {
 
 function EditProfile() {
   const me = S.me;
-  const [f, setF] = useState({ nom: me.nom, prenoms: me.prenoms, profession: me.profession, entreprise: me.entreprise || "", bio: me.bio || "", eglise: me.eglise, assemblee: me.assemblee, ville: me.ville || "", tel: me.tel || "", whatsapp: me.whatsapp || "" });
+  const [f, setF] = useState({ nom: me.nom, prenoms: me.prenoms, profession: me.profession, secteur: me.secteur || "", entreprise: me.entreprise || "", bio: me.bio || "", eglise: me.eglise, assemblee: me.assemblee, ville: me.ville || "", tel: me.tel || "", whatsapp: me.whatsapp || "" });
   const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
   const set = k => e => setF(Object.assign({}, f, { [k]: e.target.value }));
   const saveP = async () => {
-    if (!f.nom.trim() || !f.prenoms.trim() || !f.profession.trim() || !f.eglise.trim() || !f.assemblee.trim() || !f.tel.trim()) { setErr("Nom, prénoms, profession, église, assemblée et téléphone sont obligatoires."); return; }
+    if (!f.nom.trim() || !f.prenoms.trim() || !f.profession.trim() || !f.secteur.trim() || !f.eglise.trim() || !f.assemblee.trim() || !f.tel.trim()) { setErr("Nom, prénoms, profession, domaine d'activité, église, assemblée et téléphone sont obligatoires."); return; }
     if (f.tel.replace(/\D/g, "").length < 8) { setErr("Numéro de téléphone incomplet."); return; }
     setBusy(true);
     try { const row = {}; for (const k in f) row[k] = f[k].trim(); row.nom = row.nom.toUpperCase(); await q(sb.from("profiles").update(row).eq("id", uid())); await loadMe(); back(); refresh(); toast("Profil enregistré."); }
@@ -2531,7 +2548,8 @@ function EditProfile() {
   return html`<div class="overlay"><${OvHead} title="Modifier mon profil" />
     <div class="ov-body col" style="gap:14px">
       <div class="row" style="gap:10px;align-items:flex-start"><div class="grow"><${Field} label="Nom" req><input id="ep-nom" class="input" value=${f.nom} onInput=${set("nom")} /><//></div><div class="grow"><${Field} label="Prénoms" req><input id="ep-prenoms" class="input" value=${f.prenoms} onInput=${set("prenoms")} /><//></div></div>
-      <${Field} label="Profession" req><input id="ep-prof" class="input" value=${f.profession} onInput=${set("profession")} /><//>
+      <${Field} label="Profession" req><input id="ep-prof" class="input" value=${f.profession} onInput=${set("profession")} placeholder="Ex. Entrepreneur, Comptable, Médecin" /><//>
+      <${Field} label="Domaine d'activité" req hint="Précisez votre domaine : un entrepreneur dans quoi ? Choisissez dans la liste ou écrivez-le."><${SecteurInput} id="ep-secteur" value=${f.secteur} onInput=${set("secteur")} /><//>
       <${Field} label="Entreprise / Administration"><input id="ep-ent" class="input" value=${f.entreprise} onInput=${set("entreprise")} /><//>
       <${Field} label="Présentation"><textarea id="ep-bio" class="input" value=${f.bio} onInput=${set("bio")} placeholder="Quelques mots sur vous et votre métier"></textarea><//>
       <${Field} label="Église" req><input id="ep-eglise" class="input" value=${f.eglise} onInput=${set("eglise")} /><//>

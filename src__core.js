@@ -10,7 +10,7 @@ for (const k in UNSPLASH) IMG[k] = "https://images.unsplash.com/" + UNSPLASH[k] 
 const CATS = ["Tout", "Immobilier", "Services", "Gastronomie", "Mode", "Téléphones", "Bijoux & Montres", "Beauté", "Électroménager", "Maison", "Informatique", "Auto & Moto", "Bébé"];
 /* Joyau : métiers des prestataires de services */
 const SERVICE_CATS = ["Plomberie", "Électricité", "Menuiserie", "Maçonnerie & BTP", "Peinture & décoration", "Froid & climatisation", "Faniko & pressing", "Couture", "Coiffure & beauté", "Traiteur & événementiel", "Cours & formation", "Informatique & dépannage", "Transport & déménagement", "Nettoyage", "Autre service"];
-const PROFILE_COLS = "id,nom,prenoms,profession,entreprise,photo_url,eglise,assemblee,ville,status,role";
+const PROFILE_COLS = "id,nom,prenoms,profession,secteur,entreprise,photo_url,eglise,assemblee,ville,status,role";
 
 /* Mode « Joyau seul » : ouvert par le lien /joyau (application Joyau installée à part) */
 const JOYAU_MODE = window.FC_MODE === "joyau";
@@ -29,10 +29,10 @@ const UI = { tab: "home", stack: [], sheet: null, toast: "", toastT: 0, start: "
 let REV = 0;
 let rerender = () => {};
 function refresh() { REV++; rerender(); }
-function go(tab) { UI.tab = tab; UI.stack = []; UI.sheet = null; rerender(); try { window.scrollTo(0, 0); } catch (e) {} }
-function push(type, data) { UI.stack.push(Object.assign({ type }, data || {})); UI.sheet = null; rerender(); }
+function go(tab) { UI.tab = tab; UI.stack = []; UI.sheet = null; armBack(); rerender(); try { window.scrollTo(0, 0); } catch (e) {} }
+function push(type, data) { UI.stack.push(Object.assign({ type }, data || {})); UI.sheet = null; armBack(); rerender(); }
 function back() { UI.stack.pop(); rerender(); }
-function openSheet(type, data) { UI.sheet = Object.assign({ type }, data || {}); rerender(); }
+function openSheet(type, data) { UI.sheet = Object.assign({ type }, data || {}); armBack(); rerender(); }
 function closeSheet() { UI.sheet = null; rerender(); }
 function toast(msg) { UI.toast = msg; clearTimeout(UI.toastT); UI.toastT = setTimeout(() => { UI.toast = ""; rerender(); }, 3000); rerender(); }
 function isMember() { return !!(S.me && S.me.status === "active" && S.me.account_type !== "seller"); }
@@ -122,7 +122,22 @@ function ago(d) {
 }
 function hhmm(d) { const x = new Date(d); return String(x.getHours()).padStart(2, "0") + ":" + String(x.getMinutes()).padStart(2, "0"); }
 function fullName(p) { return p ? (p.prenoms + " " + p.nom) : "Membre"; }
-function jobLine(p) { return p ? (p.profession + (p.entreprise ? " · " + p.entreprise : "")) : ""; }
+function jobLine(p) { return p ? ((p.profession || "") + (p.secteur ? " (" + p.secteur + ")" : "") + (p.entreprise ? " · " + p.entreprise : "")) : ""; }
+/* Domaines d'activité proposés (saisie libre possible) */
+const SECTEURS = ["Agriculture & Agroalimentaire", "Banque & Finance", "Assurance", "BTP & Immobilier", "Commerce & Distribution", "Communication & Marketing", "Comptabilité & Audit", "Droit & Justice", "Éducation & Formation", "Énergie & Mines", "Hôtellerie & Restauration", "Industrie", "Informatique & Télécoms", "Mode & Beauté", "ONG & Humanitaire", "Santé & Pharmacie", "Services publics & Administration", "Transport & Logistique", "Artisanat", "Ministère & Église"];
+function SecteurInput({ id, value, onInput, err }) { return html`<span><input id=${id} class=${"input" + (err ? " err" : "")} list=${id + "-l"} value=${value} onInput=${onInput} placeholder="Ex. Agroalimentaire, BTP, Santé…" /><datalist id=${id + "-l"}>${SECTEURS.map(x => html`<option key=${x} value=${x} />`)}</datalist></span>`; }
+/* Bouton « retour » du téléphone : ferme ce qui est ouvert, puis revient à l'accueil, au lieu de quitter l'application */
+let BACK_ARMED = false;
+function armBack() { if (BACK_ARMED) return; try { history.pushState({ fcBack: 1 }, ""); BACK_ARMED = true; } catch (e) {} }
+function onHardBack() {
+  BACK_ARMED = false;
+  if (UI.sheet) { UI.sheet = null; rerender(); armBack(); return; }
+  if (UI.stack.length) { UI.stack.pop(); rerender(); armBack(); return; }
+  if (JOYAU_MODE || UI.tab === "joyau") { if ((UI.jcat && UI.jcat !== "Tout") || UI.jq) { UI.jcat = "Tout"; UI.jq = ""; UI.jf = {}; rerender(); armBack(); return; } }
+  if (!JOYAU_MODE && UI.tab !== "home" && typeof isMember === "function" && isMember()) { UI.tab = "home"; rerender(); try { window.scrollTo(0, 0); } catch (e) {} armBack(); return; }
+  /* déjà à l'accueil : un nouvel appui sur retour quitte l'application */
+}
+try { addEventListener("popstate", onHardBack); } catch (e) {}
 function initials(name) { return String(name || "?").replace(/[^A-Za-zÀ-ÿ' -]/g, "").split(/[\s-]+/).filter(w => w.length > 1).slice(0, 2).map(w => w[0].toUpperCase()).join("") || "?"; }
 const AV_COLORS = [["#F3E7C6", "#5B4612"], ["#23262D", "#F6DC8A"], ["#E9E9EE", "#23262D"], ["#DCD3BD", "#3A3220"], ["#3A3D45", "#FFFFFF"], ["#F7EED6", "#8E6A1C"]];
 function avColor(id) { let n = 0; for (const c of String(id)) n += c.charCodeAt(0); return AV_COLORS[n % AV_COLORS.length]; }

@@ -194,9 +194,10 @@ function Profile({ id }) {
     <div style="padding:0 16px;margin-top:-46px;position:relative" class="col">
       <span style="border:4px solid #fff;border-radius:999px;align-self:flex-start"><${Avatar} p=${m} size=${92} /></span>
       <h2 style="font-size:23px">${fullName(m)}<${Verified} s=${18} /></h2>
-      <p class="muted">${jobLine(m)}</p>
+      <p class="muted">${m.profession}${m.secteur ? " · " + m.secteur : ""}</p>
       ${m.bio && html`<p style="line-height:1.55;font-size:14.5px">${m.bio}</p>`}
       <div class="col small" style="gap:6px;margin-top:2px">
+        ${m.entreprise && html`<span class="row" style="gap:8px"><${Icon} n="brief" s=${17} c="#8E6A1C" />${m.entreprise}</span>`}
         <span class="row" style="gap:8px"><${Icon} n="church" s=${17} c="#8E6A1C" />${m.eglise}, ${m.assemblee}</span>
         ${m.ville && html`<span class="row" style="gap:8px"><${Icon} n="pin" s=${17} c="#8E6A1C" />${m.ville}</span>`}
         ${cs.st === "conn" && (m.whatsapp || m.tel) && html`<span class="row" style="gap:8px"><${Icon} n="phone" s=${17} c="#8E6A1C" />${m.whatsapp || m.tel}</span>`}
