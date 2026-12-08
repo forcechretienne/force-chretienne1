@@ -381,7 +381,7 @@ function OverlayView({ o }) {
     case "notifs": return html`<${Notifs} />`;
     case "jobForm": return html`<${JobForm} edit=${o.edit} />`;
     case "servForm": return html`<${ServForm} edit=${o.edit} />`;
-    case "dealForm": return html`<${DealForm} edit=${o.edit} />`;
+    case "dealForm": return html`<${DealForm} edit=${o.edit} cat=${o.cat} />`;
     case "product": return html`<${Product} id=${o.id} />`;
     case "seller": return html`<${Seller} id=${o.id} />`;
     case "favs": return html`<${Favs} />`;
@@ -406,6 +406,8 @@ function SheetView({ s }) {
     case "wa": return html`<${WaSheet} msg=${s.msg} num=${s.num} seller=${s.seller} title=${s.title} />`;
     case "newMsg": return html`<${NewMsgSheet} />`;
     case "confirm": return html`<${ConfirmSheet} ...${s} />`;
+    case "servView": return html`<${ServSheet} x=${s.x} />`;
+    case "dealView": return html`<${DealSheet} x=${s.x} />`;
     case "tmpPw": return isAdmin() ? html`<${TmpPwSheet} p=${s.p} />` : null;
     case "installJoyau": return html`<${InstallJoyauSheet} />`;
     case "report": return html`<${ReportSheet} product_id=${s.product_id} shop_id=${s.shop_id} name=${s.name} />`;

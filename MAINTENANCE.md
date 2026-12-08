@@ -103,3 +103,9 @@ Couleurs : Force Chrétienne = blanc, gris anthracite #23262D, or brillant ; Joy
 - Commentaires : l'auteur peut modifier (mention « modifié ») et supprimer ; l'administrateur peut supprimer.
 - Candidatures : retrait possible par le candidat.
 - Joyau : « Fermer ma boutique / mon espace » dans le formulaire de modification (supprime l'espace et ses annonces).
+
+## Opportunités par type (section 23)
+- jobs.details, services.details/photos, deals.details/photos (jsonb / text[]).
+- Emplois : secteur, temps de travail, niveau, expérience, postes, date limite (candidatures closes après), profil, mode de candidature (application / e-mail / téléphone).
+- Services : domaine (liste), tarif (à partir de / fixe / sur devis), intervention, disponibilité, expérience, 5 photos.
+- Affaires : champs propres à Immobilier, Véhicule, Matériel, Partenariat (OF / DEAL_F dans src__opps.js), 5 photos, fiche détaillée, filtres.

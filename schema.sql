@@ -1203,5 +1203,16 @@ grant delete on public.applications to authenticated;
 
 select 'modifications OK' as resultat;
 
+-- ---------------------------------------------------------------------
+-- 23. Opportunités : informations propres à chaque type (emploi, service, immobilier, véhicule, matériel, partenariat)
+-- ---------------------------------------------------------------------
+alter table public.jobs add column if not exists details jsonb not null default '{}'::jsonb;
+alter table public.services add column if not exists details jsonb not null default '{}'::jsonb;
+alter table public.services add column if not exists photos text[] not null default '{}';
+alter table public.deals add column if not exists details jsonb not null default '{}'::jsonb;
+alter table public.deals add column if not exists photos text[] not null default '{}';
+
+select 'opportunites OK' as resultat;
+
 -- Fin. Vérification : la requête suivante doit afficher les deux e-mails administrateurs.
 select email as administrateurs from public.admin_emails;
