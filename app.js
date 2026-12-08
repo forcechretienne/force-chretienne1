@@ -128,18 +128,19 @@ function jobLine(p) { return p ? ((p.profession || "") + (p.secteur ? " (" + p.s
 /* Domaines d'activité proposés (saisie libre possible) */
 const SECTEURS = ["Agriculture & Agroalimentaire", "Banque & Finance", "Assurance", "BTP & Immobilier", "Commerce & Distribution", "Communication & Marketing", "Comptabilité & Audit", "Droit & Justice", "Éducation & Formation", "Énergie & Mines", "Hôtellerie & Restauration", "Industrie", "Informatique & Télécoms", "Mode & Beauté", "ONG & Humanitaire", "Santé & Pharmacie", "Services publics & Administration", "Transport & Logistique", "Artisanat", "Ministère & Église"];
 function SecteurInput({ id, value, onInput, err }) { return html`<span><input id=${id} class=${"input" + (err ? " err" : "")} list=${id + "-l"} value=${value} onInput=${onInput} placeholder="Ex. Agroalimentaire, BTP, Santé…" /><datalist id=${id + "-l"}>${SECTEURS.map(x => html`<option key=${x} value=${x} />`)}</datalist></span>`; }
-/* Bouton « retour » du téléphone : ferme ce qui est ouvert, puis revient à l'accueil, au lieu de quitter l'application */
-let BACK_ARMED = false;
-function armBack() { if (BACK_ARMED) return; try { history.pushState({ fcBack: 1 }, ""); BACK_ARMED = true; } catch (e) {} }
+/* Bouton « retour » du téléphone : ferme ce qui est ouvert, puis revient à l'accueil ; il ne quitte jamais l'application.
+   On garde quelques pages « tampon » dans l'historique, rechargées à chaque toucher (les navigateurs ignorent celles ajoutées sans geste de l'utilisateur). */
+let BACK_GUARDS = 0;
+function armBack() { try { while (BACK_GUARDS < 3) { history.pushState({ fcBack: 1 }, ""); BACK_GUARDS++; } } catch (e) {} }
 function onHardBack() {
-  BACK_ARMED = false;
-  if (UI.sheet) { UI.sheet = null; rerender(); armBack(); return; }
-  if (UI.stack.length) { UI.stack.pop(); rerender(); armBack(); return; }
-  if (JOYAU_MODE || UI.tab === "joyau") { if ((UI.jcat && UI.jcat !== "Tout") || UI.jq) { UI.jcat = "Tout"; UI.jq = ""; UI.jf = {}; rerender(); armBack(); return; } }
-  if (!JOYAU_MODE && UI.tab !== "home" && typeof isMember === "function" && isMember()) { UI.tab = "home"; rerender(); try { window.scrollTo(0, 0); } catch (e) {} armBack(); return; }
-  /* déjà à l'accueil : un nouvel appui sur retour quitte l'application */
+  BACK_GUARDS = Math.max(0, BACK_GUARDS - 1);
+  if (UI.sheet) { UI.sheet = null; rerender(); }
+  else if (UI.stack.length) { UI.stack.pop(); rerender(); }
+  else if ((JOYAU_MODE || UI.tab === "joyau") && ((UI.jcat && UI.jcat !== "Tout") || UI.jq)) { UI.jcat = "Tout"; UI.jq = ""; UI.jf = {}; rerender(); }
+  else if (!JOYAU_MODE && UI.tab !== "home" && typeof isMember === "function" && isMember()) { UI.tab = "home"; rerender(); try { window.scrollTo(0, 0); } catch (e) {} }
+  armBack();
 }
-try { addEventListener("popstate", onHardBack); } catch (e) {}
+try { addEventListener("popstate", onHardBack); addEventListener("pointerdown", armBack, true); addEventListener("keydown", armBack, true); armBack(); } catch (e) {}
 function initials(name) { return String(name || "?").replace(/[^A-Za-zÀ-ÿ' -]/g, "").split(/[\s-]+/).filter(w => w.length > 1).slice(0, 2).map(w => w[0].toUpperCase()).join("") || "?"; }
 const AV_COLORS = [["#F3E7C6", "#5B4612"], ["#23262D", "#F6DC8A"], ["#E9E9EE", "#23262D"], ["#DCD3BD", "#3A3220"], ["#3A3D45", "#FFFFFF"], ["#F7EED6", "#8E6A1C"]];
 function avColor(id) { let n = 0; for (const c of String(id)) n += c.charCodeAt(0); return AV_COLORS[n % AV_COLORS.length]; }
@@ -696,6 +697,7 @@ function HomeTab() {
       <button class="btn btn-ghost btn-sm grow" onClick=${() => push("jobForm")}><${Icon} n="brief" s=${17} c="#8E6A1C" />Emploi</button>
       <button class="btn btn-ghost btn-sm grow" onClick=${() => push("compose", { kind: "Événement" })}><${Icon} n="calendar" s=${17} c="#8E6A1C" />Événement</button>
     </div>
+    ${S.me && !S.me.secteur && html`<div class="card row" style="margin-top:12px;gap:12px;background:var(--gold-soft);border-color:var(--gold-line)"><span class="ic" style="width:40px;height:40px;border-radius:12px;background:#fff;display:flex;align-items:center;justify-content:center;flex:none"><${Icon} n="brief" s=${20} c="#8E6A1C" /></span><span class="grow small" style="line-height:1.45"><b>Complétez votre profil</b><br />Indiquez votre domaine d'activité pour que les membres sachent ce que vous faites.</span><button class="btn btn-ink btn-sm" onClick=${() => push("editProfile")}>Compléter</button></div>`}
     ${!UI.pushHidden && html`<div style="margin-top:12px;position:relative"><${PushCard} compact onDone=${() => { UI.pushHidden = true; }} /></div>`}
     ${posts.loading && !list.length && html`<${Loading} />`}
     ${list.slice(0, 2).map(p => html`<${PostCard} key=${p.id} p=${p} />`)}

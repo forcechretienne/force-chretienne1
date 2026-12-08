@@ -117,4 +117,4 @@ Couleurs : Force Chrétienne = blanc, gris anthracite #23262D, or brillant ; Joy
 
 ## Profil et bouton retour (déc. 2026)
 - Profil : âge retiré ; « Domaine d'activité » (colonne secteur) obligatoire à l'inscription et à la modification ; entreprise / administration affichée sur le profil.
-- Bouton retour du téléphone : ferme la fenêtre ouverte, puis revient à l'accueil (armBack / onHardBack dans src__core.js) ; à l'accueil, un nouvel appui quitte l'application.
+- Bouton retour du téléphone : ferme la fenêtre ouverte, puis revient à l'accueil ; ne quitte jamais l'application (pages tampon rechargées à chaque toucher : armBack / onHardBack dans src__core.js). Encadré « Complétez votre profil » sur le fil tant que le domaine n'est pas renseigné.

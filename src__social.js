@@ -81,6 +81,7 @@ function HomeTab() {
       <button class="btn btn-ghost btn-sm grow" onClick=${() => push("jobForm")}><${Icon} n="brief" s=${17} c="#8E6A1C" />Emploi</button>
       <button class="btn btn-ghost btn-sm grow" onClick=${() => push("compose", { kind: "Événement" })}><${Icon} n="calendar" s=${17} c="#8E6A1C" />Événement</button>
     </div>
+    ${S.me && !S.me.secteur && html`<div class="card row" style="margin-top:12px;gap:12px;background:var(--gold-soft);border-color:var(--gold-line)"><span class="ic" style="width:40px;height:40px;border-radius:12px;background:#fff;display:flex;align-items:center;justify-content:center;flex:none"><${Icon} n="brief" s=${20} c="#8E6A1C" /></span><span class="grow small" style="line-height:1.45"><b>Complétez votre profil</b><br />Indiquez votre domaine d'activité pour que les membres sachent ce que vous faites.</span><button class="btn btn-ink btn-sm" onClick=${() => push("editProfile")}>Compléter</button></div>`}
     ${!UI.pushHidden && html`<div style="margin-top:12px;position:relative"><${PushCard} compact onDone=${() => { UI.pushHidden = true; }} /></div>`}
     ${posts.loading && !list.length && html`<${Loading} />`}
     ${list.slice(0, 2).map(p => html`<${PostCard} key=${p.id} p=${p} />`)}
