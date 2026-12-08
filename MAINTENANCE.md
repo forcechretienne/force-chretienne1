@@ -121,3 +121,6 @@ Couleurs : Force Chrétienne = blanc, gris anthracite #23262D, or brillant ; Joy
 
 ## CV du profil (section 25)
 - profiles.cv_path / cv_at : CV (PDF ou photo) ajouté dans « Modifier mon profil », visible par tous les membres validés (bouton « Voir le CV »), joint automatiquement aux candidatures (ou remplacé pour une offre).
+
+## CV et lettre : Word, PDF ou image
+- DocUpload / uploadDoc (src__core.js) : .doc, .docx, .pdf ou image (compressée) ; 6 Mo max. Utilisé pour le CV du profil, le CV et la lettre des candidatures.
