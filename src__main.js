@@ -382,6 +382,7 @@ function OverlayView({ o }) {
     case "jobForm": return html`<${JobForm} edit=${o.edit} />`;
     case "servForm": return html`<${ServForm} edit=${o.edit} />`;
     case "dealForm": return html`<${DealForm} edit=${o.edit} cat=${o.cat} />`;
+    case "applyForm": return isMember() ? html`<${ApplyForm} j=${o.j} />` : null;
     case "product": return html`<${Product} id=${o.id} />`;
     case "seller": return html`<${Seller} id=${o.id} />`;
     case "favs": return html`<${Favs} />`;

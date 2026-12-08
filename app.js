@@ -984,8 +984,7 @@ function JobSheet({ j }) {
       ${j.author === uid() ? html`
         <div class="demo-note">${j.status === "pending" ? "Votre offre est en attente : l'administrateur la vérifie avant publication." : j.status === "refused" ? "Cette offre n'a pas été validée par l'administrateur." : "Votre offre est en ligne."}</div>
         <b style="margin-top:4px">Candidatures reçues (${(received.data || []).length})</b>
-        ${(received.data || []).map(a => html`<div key=${a.id} class="card col" style="gap:8px"><span class="row"><${Avatar} p=${a.a} size=${38} /><span class="grow"><b>${fullName(a.a)}</b><br /><span class="tiny muted">${jobLine(a.a)} · ${ago(a.created_at)}</span></span></span>${a.message && html`<p class="small" style="line-height:1.5;white-space:pre-wrap">${a.message}</p>`}
-          <span class="row" style="gap:8px">${a.cv_path && html`<button class="btn btn-line btn-sm grow" onClick=${() => openCv(a.cv_path)}><${Icon} n="file" s=${16} />Voir le CV</button>`}<button class="btn btn-ink btn-sm grow" onClick=${() => { UI.sheet = null; openChat(a.applicant); }}>Écrire</button></span></div>`)}
+        ${(received.data || []).map(a => html`<${AppCard} key=${a.id} a=${a} j=${j} />`)}
         <button class="btn btn-line btn-block" onClick=${() => { UI.sheet = null; push("jobForm", { edit: j }); }}><${Icon} n="edit" s=${17} />Modifier l'offre</button>
         <button class="btn btn-danger btn-block" onClick=${() => openSheet("confirm", { title: "Supprimer cette offre ?", text: "L'offre et ses candidatures seront supprimées.", ok: "Supprimer", fn: async () => { await q(sb.from("jobs").delete().eq("id", j.id)); toast("Offre supprimée."); } })}>Supprimer l'offre</button>`
         : jobClosed(j) ? html`<button class="btn btn-ghost btn-block" disabled>Candidatures closes</button>`
@@ -993,14 +992,8 @@ function JobSheet({ j }) {
         : (j.details || {}).postuler === "tel" && j.details.contact ? html`<span class="row" style="gap:8px"><a class="btn btn-gold grow" href=${"tel:+" + waNumber(j.details.contact)}><${Icon} n="phone" s=${18} />Appeler</a><a class="btn btn-line grow" href=${"https://wa.me/" + waNumber(j.details.contact) + "?text=" + encodeURIComponent("Bonjour, je suis intéressé(e) par votre offre « " + j.title + " » vue sur Force Chrétienne.")} target="_blank" rel="noopener"><${Icon} n="wa" s=${18} />WhatsApp</a></span>`
         : applied ? html`<div class="col" style="gap:8px"><button class="btn btn-ghost btn-block" disabled><${Icon} n="check" s=${18} />Candidature déjà envoyée</button>
             <button class="link" style="align-self:center;color:#B91C1C;font-size:13.5px" onClick=${() => openSheet("confirm", { title: "Retirer votre candidature ?", text: "Votre candidature à « " + j.title + " » sera retirée. Vous pourrez postuler de nouveau tant que l'offre est en ligne.", ok: "Retirer ma candidature", fn: async () => { await q(sb.from("applications").delete().eq("job_id", j.id).eq("applicant", uid())); delete CACHE["my-apps"]; toast("Candidature retirée."); } })}>Retirer ma candidature</button></div>`
-        : html`<button class="btn btn-gold btn-block" onClick=${() => setApply(true)}>Postuler</button>`}
-    </div>` : html`<div class="col" style="gap:14px">
-      <h2 style="font-size:19px">Postuler · ${j.company}</h2>
-      <div class="row card"><${Avatar} p=${S.me} size=${42} /><span class="grow"><b>${fullName(S.me)}</b><br /><span class="small muted">Votre profil sera joint à la candidature</span></span></div>
-      <${Field} label="Message de motivation"><textarea id="apply-msg" class="input" value=${msg} onInput=${e => setMsg(e.target.value)} placeholder="Présentez-vous en quelques lignes…"></textarea><//>
-      <${Field} label="CV (photo ou capture)"><${Upload} id="apply-cv" icon="file" label="Joindre mon CV" sub="Facultatif · format image" preview=${cvPrev} max=${1800} onFile=${(b, u) => { setCv(b); setCvPrev(u); }} /><//>
-      <${Busy} on=${busy} onClick=${send}>Envoyer ma candidature<//>
-    </div>`}
+        : html`<button class="btn btn-gold btn-block" onClick=${() => { UI.sheet = null; push("applyForm", { j }); }}>Postuler</button>`}
+    </div>` : ""}
   <//>`;
 }
 
@@ -1294,6 +1287,96 @@ function DealForm({ edit, cat }) {
       ${err && html`<span class="err-msg">${err}</span>`}
       <${Busy} on=${busy} onClick=${submit}>${edit ? "Enregistrer les modifications" : "Publier l'annonce"}<//>
     </div></div>`;
+}
+
+/* ===== Candidature détaillée ===== */
+const AF_SITU = ["En poste", "En recherche d'emploi", "Étudiant(e)", "Indépendant(e)"];
+const AF_EXP = ["Moins d'1 an", "1 à 2 ans", "3 à 5 ans", "6 à 10 ans", "Plus de 10 ans"];
+const AF_DISPO = ["Immédiate", "Sous 1 mois", "Sous 3 mois", "À une date précise"];
+const AF_LANG = ["Français", "Anglais", "Espagnol", "Arabe", "Autre"];
+/* Le candidat atteint-il le niveau et l'expérience demandés ? */
+function appMatch(d, jd) {
+  if (!jd || (!jd.niveau && !jd.exp)) return null;
+  const nOk = !jd.niveau || OF.niveau.o.indexOf(d.diplome) >= OF.niveau.o.indexOf(jd.niveau);
+  const need = { "Débutant accepté": 0, "1 à 2 ans": 1, "3 à 5 ans": 2, "Plus de 5 ans": 3 }[jd.exp] || 0;
+  const eOk = !jd.exp || AF_EXP.indexOf(d.exp) >= need;
+  return nOk && eOk;
+}
+function ApplyForm({ j }) {
+  const me = S.me || {};
+  const [d, setD] = useState({ tel: me.tel || me.whatsapp || "", mail: me.mail || "", commune: me.ville || "", situation: "", poste: [me.profession, me.entreprise].filter(Boolean).join(" · "), exp: "", diplome: "", intitule: "", ecole: "", competences: "", langues: ["Français"], permis: "", dispo: "", dispo_date: "", pretentions: "" });
+  const [msg, setMsg] = useState("");
+  const [cv, setCv] = useState(null); const [cvImg, setCvImg] = useState(null); const [cvPrev, setCvPrev] = useState(""); const [cvMode, setCvMode] = useState("pdf");
+  const [lt, setLt] = useState(null); const [ltImg, setLtImg] = useState(null); const [ltPrev, setLtPrev] = useState(""); const [ltMode, setLtMode] = useState("pdf");
+  const [ph, setPh] = useState(null); const [phPrev, setPhPrev] = useState("");
+  const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
+  const set = k => e => setD(Object.assign({}, d, { [k]: e.target.value }));
+  const pick = (k, v) => setD(Object.assign({}, d, { [k]: d[k] === v ? "" : v }));
+  const togL = v => setD(Object.assign({}, d, { langues: d.langues.includes(v) ? d.langues.filter(x => x !== v) : d.langues.concat([v]) }));
+  const chips = (k, opts) => html`<div class="row" style="gap:8px;flex-wrap:wrap">${opts.map(o => html`<button type="button" key=${o} id=${"af-" + k + "-" + o.replace(/\W+/g, "")} class=${"chip" + (d[k] === o ? " on" : "")} style="margin:0" onClick=${() => pick(k, o)}>${o}</button>`)}</div>`;
+  const send = async () => {
+    if (!d.situation || !d.exp || !d.diplome || !d.dispo) { setErr("Indiquez votre situation, vos années d'expérience, votre plus haut diplôme et votre disponibilité."); return; }
+    if (d.dispo === "À une date précise" && !d.dispo_date) { setErr("Indiquez la date à laquelle vous êtes disponible."); return; }
+    if (!cv && !cvImg) { setErr("Joignez votre CV (PDF ou photo)."); return; }
+    setBusy(true);
+    try {
+      const cv_path = cv ? await uploadRaw("cvs", cv, "cv", "pdf", "application/pdf") : await uploadFile("cvs", cvImg, "cv");
+      const letter_path = lt ? await uploadRaw("cvs", lt, "lettre", "pdf", "application/pdf") : ltImg ? await uploadFile("cvs", ltImg, "lettre") : "";
+      const photo_path = ph ? await uploadFile("cvs", ph, "photo") : "";
+      const details = {}; Object.keys(d).forEach(k => { const v = d[k]; if (Array.isArray(v) ? v.length : String(v).trim()) details[k] = Array.isArray(v) ? v : String(v).trim(); });
+      await q(sb.from("applications").insert({ job_id: j.id, applicant: uid(), message: msg.trim(), cv_path, letter_path, photo_path, details }));
+      delete CACHE["my-apps"]; back(); refresh(); toast("Candidature envoyée à " + j.company + ".");
+    } catch (e) { fail(e); }
+    setBusy(false);
+  };
+  const jd = j.details || {};
+  return html`<div class="overlay"><${OvHead} title=${"Postuler · " + j.company} />
+    <div class="ov-body col" style="gap:14px">
+      <div class="card col" style="gap:6px;background:var(--gold-soft);border:0"><b>${j.title}</b><span class="small" style="color:#5B4612">${[j.contract, j.place, jd.niveau && "Niveau : " + jd.niveau, jd.exp && "Expérience : " + jd.exp].filter(Boolean).join(" · ")}</span></div>
+      <div class="row card"><${Avatar} p=${me} size=${42} /><span class="grow"><b>${fullName(me)}</b><br /><span class="small muted">Votre profil et votre photo de profil sont joints à la candidature</span></span></div>
+      <b class="kind-tag">Vos coordonnées</b>
+      <div class="pf-grid"><${Field} label="Téléphone"><input id="af-tel" class="input" inputmode="tel" value=${d.tel} onInput=${set("tel")} /><//><${Field} label="E-mail"><input id="af-mail" class="input" type="email" value=${d.mail} onInput=${set("mail")} /><//></div>
+      <${Field} label="Commune de résidence"><input id="af-commune" class="input" value=${d.commune} onInput=${set("commune")} placeholder="Ex. Yopougon" /><//>
+      <b class="kind-tag" style="margin-top:6px">Situation et expérience</b>
+      <${Field} label="Situation actuelle" req>${chips("situation", AF_SITU)}<//>
+      <${Field} label="Poste actuel ou dernier poste"><input id="af-poste" class="input" value=${d.poste} onInput=${set("poste")} placeholder="Ex. Comptable · Cabinet KPMG" /><//>
+      <${Field} label="Années d'expérience" req>${chips("exp", AF_EXP)}<//>
+      <b class="kind-tag" style="margin-top:6px">Formation</b>
+      <${Field} label="Plus haut diplôme" req>${chips("diplome", OF.niveau.o)}<//>
+      <div class="pf-grid"><${Field} label="Intitulé du diplôme"><input id="af-intitule" class="input" value=${d.intitule} onInput=${set("intitule")} placeholder="Ex. Licence en comptabilité" /><//><${Field} label="Établissement"><input id="af-ecole" class="input" value=${d.ecole} onInput=${set("ecole")} placeholder="Facultatif" /><//></div>
+      <b class="kind-tag" style="margin-top:6px">Compétences</b>
+      <${Field} label="Compétences principales"><input id="af-comp" class="input" value=${d.competences} onInput=${set("competences")} placeholder="Ex. Excel, Sage, fiscalité" /><//>
+      <${Field} label="Langues parlées"><div class="row" style="gap:8px;flex-wrap:wrap">${AF_LANG.map(o => html`<button type="button" key=${o} class=${"chip" + (d.langues.includes(o) ? " on" : "")} style="margin:0" onClick=${() => togL(o)}>${o}</button>`)}</div><//>
+      <${Field} label="Permis de conduire">${chips("permis", ["Oui", "Non"])}<//>
+      <b class="kind-tag" style="margin-top:6px">Disponibilité</b>
+      <${Field} label="Disponible" req>${chips("dispo", AF_DISPO)}<//>
+      ${d.dispo === "À une date précise" && html`<${Field} label="À partir du"><input id="af-date" class="input" type="date" value=${d.dispo_date} onInput=${set("dispo_date")} /><//>`}
+      <${Field} label="Prétentions salariales" hint="Facultatif."><input id="af-pret" class="input" value=${d.pretentions} onInput=${set("pretentions")} placeholder="Ex. 400 000 F par mois" /><//>
+      <b class="kind-tag" style="margin-top:6px">Documents</b>
+      <${Field} label="CV" req>${cvMode === "pdf" ? html`<${PdfUpload} id="af-cv" label="Joindre mon CV en PDF" sub="6 Mo maximum" file=${cv} onFile=${f => { setCv(f); setCvImg(null); }} />` : html`<${Upload} id="af-cv-img" icon="file" label="Photo de mon CV" sub="Photo nette de chaque page" preview=${cvPrev} max=${1800} onFile=${(b, u) => { setCvImg(b); setCvPrev(u); setCv(null); }} />`}
+        <button type="button" class="link" style="font-size:13px;margin-top:6px" onClick=${() => setCvMode(cvMode === "pdf" ? "img" : "pdf")}>${cvMode === "pdf" ? "Je n'ai pas de PDF : envoyer une photo" : "Envoyer plutôt un PDF"}</button><//>
+      <${Field} label="Lettre de motivation" hint="Facultatif.">${ltMode === "pdf" ? html`<${PdfUpload} id="af-lt" label="Joindre ma lettre en PDF" sub="6 Mo maximum" file=${lt} onFile=${f => { setLt(f); setLtImg(null); }} />` : html`<${Upload} id="af-lt-img" icon="file" label="Photo de ma lettre" sub="Photo nette" preview=${ltPrev} max=${1800} onFile=${(b, u) => { setLtImg(b); setLtPrev(u); setLt(null); }} />`}
+        <button type="button" class="link" style="font-size:13px;margin-top:6px" onClick=${() => setLtMode(ltMode === "pdf" ? "img" : "pdf")}>${ltMode === "pdf" ? "Envoyer une photo à la place" : "Envoyer plutôt un PDF"}</button><//>
+      <${Field} label="Photo professionnelle" hint="Facultatif : photo de type identité, en buste, sur fond neutre."><${Upload} id="af-photo" icon="camera" label="Ajouter une photo" sub="Sinon, votre photo de profil est utilisée" preview=${phPrev} max=${900} onFile=${(b, u) => { setPh(b); setPhPrev(u); }} /><//>
+      <${Field} label="Message de motivation"><textarea id="apply-msg" class="input" value=${msg} onInput=${e => setMsg(e.target.value)} placeholder="Pourquoi ce poste vous intéresse et ce que vous apporterez…"></textarea><//>
+      ${err && html`<span class="err-msg">${err}</span>`}
+      <${Busy} on=${busy} onClick=${send}>Envoyer ma candidature<//>
+    </div></div>`;
+}
+/* Fiche d'une candidature reçue (recruteur) */
+function AppCard({ a, j }) {
+  const d = a.details || {}, m = appMatch(d, j.details);
+  const [ph, setPh] = useState("");
+  useEffect(() => { if (a.photo_path) signedUrl("cvs", a.photo_path).then(setPh, () => {}); }, [a.photo_path]);
+  const open = async path => { try { window.open(await signedUrl("cvs", path), "_blank", "noopener"); } catch (e) { fail(e); } };
+  const rows = [["Situation", d.situation], ["Poste actuel / dernier poste", d.poste], ["Expérience", d.exp], ["Diplôme", [d.diplome, d.intitule].filter(Boolean).join(" · ")], ["Établissement", d.ecole], ["Compétences", d.competences], ["Langues", (d.langues || []).join(", ")], ["Permis", d.permis], ["Disponibilité", d.dispo === "À une date précise" && d.dispo_date ? "À partir du " + d.dispo_date.split("-").reverse().join("/") : d.dispo], ["Prétentions", d.pretentions], ["Commune", d.commune], ["Téléphone", d.tel], ["E-mail", d.mail]].filter(r => r[1]);
+  return html`<div class="card col" style="gap:10px">
+    <span class="row">${ph ? html`<img src=${ph} alt="" style="width:46px;height:46px;border-radius:14px;object-fit:cover" />` : html`<${Avatar} p=${a.a} size=${46} />`}<span class="grow" style="min-width:0"><b>${fullName(a.a)}</b><br /><span class="tiny muted">${jobLine(a.a)} · ${ago(a.created_at)}</span></span></span>
+    ${m !== null && html`<span class=${"pill " + (m ? "pill-ok" : "pill-grey")} style="align-self:flex-start">${m ? html`<${Icon} n="check" s=${13} w=${3} />Correspond au niveau demandé` : "En dessous du niveau demandé"}</span>`}
+    ${rows.length > 0 && html`<div class="specs" style="margin:0;border-color:var(--line)"><dl>${rows.map(([l, v]) => html`<div key=${l}><dt>${l}</dt><dd>${v}</dd></div>`)}</dl></div>`}
+    ${a.message && html`<p class="small" style="line-height:1.5;white-space:pre-wrap">${a.message}</p>`}
+    <span class="row" style="gap:8px;flex-wrap:wrap">${a.cv_path && html`<button class="btn btn-line btn-sm grow" onClick=${() => open(a.cv_path)}><${Icon} n="file" s=${16} />Voir le CV</button>`}${a.letter_path && html`<button class="btn btn-line btn-sm grow" onClick=${() => open(a.letter_path)}><${Icon} n="file" s=${16} />Voir la lettre</button>`}<button class="btn btn-ink btn-sm grow" onClick=${() => { UI.sheet = null; openChat(a.applicant); }}>Écrire</button></span>
+  </div>`;
 }
 
 /* ===== Joyau : la marketplace intégrée ===== */
@@ -2758,6 +2841,7 @@ function OverlayView({ o }) {
     case "jobForm": return html`<${JobForm} edit=${o.edit} />`;
     case "servForm": return html`<${ServForm} edit=${o.edit} />`;
     case "dealForm": return html`<${DealForm} edit=${o.edit} cat=${o.cat} />`;
+    case "applyForm": return isMember() ? html`<${ApplyForm} j=${o.j} />` : null;
     case "product": return html`<${Product} id=${o.id} />`;
     case "seller": return html`<${Seller} id=${o.id} />`;
     case "favs": return html`<${Favs} />`;

@@ -1214,5 +1214,27 @@ alter table public.deals add column if not exists photos text[] not null default
 
 select 'opportunites OK' as resultat;
 
+-- ---------------------------------------------------------------------
+-- 24. Candidatures détaillées : expérience, diplôme, disponibilité, lettre, photo
+-- ---------------------------------------------------------------------
+alter table public.applications add column if not exists details jsonb not null default '{}'::jsonb;
+alter table public.applications add column if not exists letter_path text not null default '';
+alter table public.applications add column if not exists photo_path text not null default '';
+
+-- Le recruteur peut ouvrir le CV, la lettre et la photo des candidats à ses offres
+drop policy if exists "fc cartes et cv prives" on storage.objects;
+create policy "fc cartes et cv prives" on storage.objects for select to authenticated
+  using (
+    bucket_id in ('cards','cvs') and (
+      (storage.foldername(name))[1] = auth.uid()::text
+      or public.is_admin()
+      or (bucket_id = 'cvs' and exists (
+        select 1 from public.applications a join public.jobs j on j.id = a.job_id
+        where storage.objects.name in (a.cv_path, a.letter_path, a.photo_path) and j.author = auth.uid()))
+    )
+  );
+
+select 'candidatures OK' as resultat;
+
 -- Fin. Vérification : la requête suivante doit afficher les deux e-mails administrateurs.
 select email as administrateurs from public.admin_emails;

@@ -109,3 +109,8 @@ Couleurs : Force Chrétienne = blanc, gris anthracite #23262D, or brillant ; Joy
 - Emplois : secteur, temps de travail, niveau, expérience, postes, date limite (candidatures closes après), profil, mode de candidature (application / e-mail / téléphone).
 - Services : domaine (liste), tarif (à partir de / fixe / sur devis), intervention, disponibilité, expérience, 5 photos.
 - Affaires : champs propres à Immobilier, Véhicule, Matériel, Partenariat (OF / DEAL_F dans src__opps.js), 5 photos, fiche détaillée, filtres.
+
+## Candidature détaillée (section 24)
+- applications.details (coordonnées, situation, expérience, diplôme, compétences, langues, permis, disponibilité, prétentions), letter_path, photo_path.
+- CV obligatoire en PDF ou photo ; lettre et photo professionnelle facultatives (bucket privé cvs, lisible par l'auteur de l'offre).
+- Repère « Correspond au niveau demandé » si diplôme et expérience atteignent ceux de l'offre.
