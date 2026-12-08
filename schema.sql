@@ -1189,5 +1189,19 @@ grant execute on function public.ask_password_reset(text) to anon, authenticated
 
 select 'vendeurs sans e-mail OK' as resultat;
 
+-- ---------------------------------------------------------------------
+-- 22. Modifier son commentaire, retirer sa candidature
+-- ---------------------------------------------------------------------
+alter table public.comments add column if not exists edited boolean not null default false;
+drop policy if exists "modifier son commentaire" on public.comments;
+create policy "modifier son commentaire" on public.comments for update using (author = auth.uid()) with check (author = auth.uid());
+grant update on public.comments to authenticated;
+
+drop policy if exists "retirer sa candidature" on public.applications;
+create policy "retirer sa candidature" on public.applications for delete using (applicant = auth.uid());
+grant delete on public.applications to authenticated;
+
+select 'modifications OK' as resultat;
+
 -- Fin. Vérification : la requête suivante doit afficher les deux e-mails administrateurs.
 select email as administrateurs from public.admin_emails;

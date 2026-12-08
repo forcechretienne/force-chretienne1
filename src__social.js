@@ -24,6 +24,9 @@ function PostCard({ p }) {
   const [open, setOpen] = useState(false);
   const [txt, setTxt] = useState("");
   const [menu, setMenu] = useState(false);
+  const [ce, setCe] = useState(null); const [ceTxt, setCeTxt] = useState("");
+  const saveCe = async e => { e.preventDefault(); if (!ceTxt.trim()) return; try { await q(sb.from("comments").update({ text: ceTxt.trim(), edited: true }).eq("id", ce)); setCe(null); refresh(); toast("Commentaire modifié."); } catch (x) { fail(x); } };
+  const delCe = c => openSheet("confirm", { title: "Supprimer ce commentaire ?", text: "Il disparaîtra pour tous les membres.", ok: "Supprimer", fn: async () => { await q(sb.from("comments").delete().eq("id", c.id)); toast("Commentaire supprimé."); } });
   const comments = useData("comments:" + p.id + (open ? "" : ":closed"), () => open ? q(sb.from("comments").select("*, author_p:profiles!comments_author_fkey(" + PROFILE_COLS + ")").eq("post_id", p.id).order("created_at")) : Promise.resolve([]), [open]);
   const m = p.author_p;
   const liked = (p.post_likes || []).some(l => l.user_id === uid());
@@ -51,7 +54,11 @@ function PostCard({ p }) {
     </div>
     ${open && html`<div class="col" style="gap:10px;margin-top:8px">
       ${comments.loading && html`<span class="small muted">Chargement…</span>`}
-      ${(comments.data || []).map(c => html`<div key=${c.id} class="row" style="align-items:flex-start"><${Avatar} p=${c.author_p} size=${32} /><span class="grow" style="background:var(--soft);border-radius:4px 14px 14px 14px;padding:8px 12px"><b class="small">${fullName(c.author_p)}</b> <span class="tiny muted">${ago(c.created_at)}</span><br /><span style="font-size:14px;line-height:1.5">${c.text}</span></span></div>`)}
+      ${(comments.data || []).map(c => html`<div key=${c.id} class="row" style="align-items:flex-start"><${Avatar} p=${c.author_p} size=${32} /><span class="grow col" style="gap:4px;min-width:0">
+        ${ce === c.id ? html`<form class="col" style="gap:6px" onSubmit=${saveCe}><textarea id=${"ce-" + c.id} class="input" style="min-height:70px;font-size:14px" value=${ceTxt} onInput=${e => setCeTxt(e.target.value)}></textarea><span class="row" style="gap:12px"><button class="link" style="font-size:13px">Enregistrer</button><button type="button" class="link" style="font-size:13px;color:var(--muted)" onClick=${() => setCe(null)}>Annuler</button></span></form>`
+          : html`<span style="background:var(--soft);border-radius:4px 14px 14px 14px;padding:8px 12px"><b class="small">${fullName(c.author_p)}</b> <span class="tiny muted">${ago(c.created_at)}${c.edited ? " · modifié" : ""}</span><br /><span style="font-size:14px;line-height:1.5;white-space:pre-wrap">${c.text}</span></span>
+          ${(c.author === uid() || isAdmin()) && html`<span class="row" style="gap:14px;padding-left:12px">${c.author === uid() && html`<button class="link" style="font-size:12.5px" onClick=${() => { setCe(c.id); setCeTxt(c.text); }}>Modifier</button>`}<button class="link" style="font-size:12.5px;color:#B91C1C" onClick=${() => delCe(c)}>Supprimer</button></span>`}`}
+      </span></div>`)}
       <form class="row" onSubmit=${send}><${Avatar} p=${S.me} size=${32} /><input id=${"cm-" + p.id} class="input" style="height:42px;border-radius:999px" value=${txt} onInput=${e => setTxt(e.target.value)} placeholder="Écrire un commentaire…" /><button class="send" style="width:42px;height:42px" aria-label="Envoyer le commentaire"><${Icon} n="send" s=${18} c="#23262D" /></button></form>
     </div>`}
   </article>`;

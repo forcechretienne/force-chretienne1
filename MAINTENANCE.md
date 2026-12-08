@@ -98,3 +98,8 @@ Couleurs : Force Chrétienne = blanc, gris anthracite #23262D, or brillant ; Joy
 ## Modifier ses publications (déc. 2026)
 - Fil : crayon sur ses propres publications. Opportunités : « Modifier » sur ses offres d'emploi, services et affaires.
 - Une offre d'emploi en ligne modifiée par un membre repasse en validation (trigger jobs_guard) ; l'administrateur est notifié.
+
+## Commentaires, candidatures, fermeture d'espace (section 22)
+- Commentaires : l'auteur peut modifier (mention « modifié ») et supprimer ; l'administrateur peut supprimer.
+- Candidatures : retrait possible par le candidat.
+- Joyau : « Fermer ma boutique / mon espace » dans le formulaire de modification (supprime l'espace et ses annonces).

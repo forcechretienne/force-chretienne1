@@ -623,6 +623,9 @@ function PostCard({ p }) {
   const [open, setOpen] = useState(false);
   const [txt, setTxt] = useState("");
   const [menu, setMenu] = useState(false);
+  const [ce, setCe] = useState(null); const [ceTxt, setCeTxt] = useState("");
+  const saveCe = async e => { e.preventDefault(); if (!ceTxt.trim()) return; try { await q(sb.from("comments").update({ text: ceTxt.trim(), edited: true }).eq("id", ce)); setCe(null); refresh(); toast("Commentaire modifié."); } catch (x) { fail(x); } };
+  const delCe = c => openSheet("confirm", { title: "Supprimer ce commentaire ?", text: "Il disparaîtra pour tous les membres.", ok: "Supprimer", fn: async () => { await q(sb.from("comments").delete().eq("id", c.id)); toast("Commentaire supprimé."); } });
   const comments = useData("comments:" + p.id + (open ? "" : ":closed"), () => open ? q(sb.from("comments").select("*, author_p:profiles!comments_author_fkey(" + PROFILE_COLS + ")").eq("post_id", p.id).order("created_at")) : Promise.resolve([]), [open]);
   const m = p.author_p;
   const liked = (p.post_likes || []).some(l => l.user_id === uid());
@@ -650,7 +653,11 @@ function PostCard({ p }) {
     </div>
     ${open && html`<div class="col" style="gap:10px;margin-top:8px">
       ${comments.loading && html`<span class="small muted">Chargement…</span>`}
-      ${(comments.data || []).map(c => html`<div key=${c.id} class="row" style="align-items:flex-start"><${Avatar} p=${c.author_p} size=${32} /><span class="grow" style="background:var(--soft);border-radius:4px 14px 14px 14px;padding:8px 12px"><b class="small">${fullName(c.author_p)}</b> <span class="tiny muted">${ago(c.created_at)}</span><br /><span style="font-size:14px;line-height:1.5">${c.text}</span></span></div>`)}
+      ${(comments.data || []).map(c => html`<div key=${c.id} class="row" style="align-items:flex-start"><${Avatar} p=${c.author_p} size=${32} /><span class="grow col" style="gap:4px;min-width:0">
+        ${ce === c.id ? html`<form class="col" style="gap:6px" onSubmit=${saveCe}><textarea id=${"ce-" + c.id} class="input" style="min-height:70px;font-size:14px" value=${ceTxt} onInput=${e => setCeTxt(e.target.value)}></textarea><span class="row" style="gap:12px"><button class="link" style="font-size:13px">Enregistrer</button><button type="button" class="link" style="font-size:13px;color:var(--muted)" onClick=${() => setCe(null)}>Annuler</button></span></form>`
+          : html`<span style="background:var(--soft);border-radius:4px 14px 14px 14px;padding:8px 12px"><b class="small">${fullName(c.author_p)}</b> <span class="tiny muted">${ago(c.created_at)}${c.edited ? " · modifié" : ""}</span><br /><span style="font-size:14px;line-height:1.5;white-space:pre-wrap">${c.text}</span></span>
+          ${(c.author === uid() || isAdmin()) && html`<span class="row" style="gap:14px;padding-left:12px">${c.author === uid() && html`<button class="link" style="font-size:12.5px" onClick=${() => { setCe(c.id); setCeTxt(c.text); }}>Modifier</button>`}<button class="link" style="font-size:12.5px;color:#B91C1C" onClick=${() => delCe(c)}>Supprimer</button></span>`}`}
+      </span></div>`)}
       <form class="row" onSubmit=${send}><${Avatar} p=${S.me} size=${32} /><input id=${"cm-" + p.id} class="input" style="height:42px;border-radius:999px" value=${txt} onInput=${e => setTxt(e.target.value)} placeholder="Écrire un commentaire…" /><button class="send" style="width:42px;height:42px" aria-label="Envoyer le commentaire"><${Icon} n="send" s=${18} c="#23262D" /></button></form>
     </div>`}
   </article>`;
@@ -976,7 +983,8 @@ function JobSheet({ j }) {
           <span class="row" style="gap:8px">${a.cv_path && html`<button class="btn btn-line btn-sm grow" onClick=${() => openCv(a.cv_path)}><${Icon} n="file" s=${16} />Voir le CV</button>`}<button class="btn btn-ink btn-sm grow" onClick=${() => { UI.sheet = null; openChat(a.applicant); }}>Écrire</button></span></div>`)}
         <button class="btn btn-line btn-block" onClick=${() => { UI.sheet = null; push("jobForm", { edit: j }); }}><${Icon} n="edit" s=${17} />Modifier l'offre</button>
         <button class="btn btn-danger btn-block" onClick=${() => openSheet("confirm", { title: "Supprimer cette offre ?", text: "L'offre et ses candidatures seront supprimées.", ok: "Supprimer", fn: async () => { await q(sb.from("jobs").delete().eq("id", j.id)); toast("Offre supprimée."); } })}>Supprimer l'offre</button>`
-        : applied ? html`<button class="btn btn-ghost btn-block" disabled><${Icon} n="check" s=${18} />Candidature déjà envoyée</button>`
+        : applied ? html`<div class="col" style="gap:8px"><button class="btn btn-ghost btn-block" disabled><${Icon} n="check" s=${18} />Candidature déjà envoyée</button>
+            <button class="link" style="align-self:center;color:#B91C1C;font-size:13.5px" onClick=${() => openSheet("confirm", { title: "Retirer votre candidature ?", text: "Votre candidature à « " + j.title + " » sera retirée. Vous pourrez postuler de nouveau tant que l'offre est en ligne.", ok: "Retirer ma candidature", fn: async () => { await q(sb.from("applications").delete().eq("job_id", j.id).eq("applicant", uid())); delete CACHE["my-apps"]; toast("Candidature retirée."); } })}>Retirer ma candidature</button></div>`
         : html`<button class="btn btn-gold btn-block" onClick=${() => setApply(true)}>Postuler</button>`}
     </div>` : html`<div class="col" style="gap:14px">
       <h2 style="font-size:19px">Postuler · ${j.company}</h2>
@@ -1704,6 +1712,7 @@ function ShopForm({ edit, kind }) {
         : html`<${Field} label=${im ? "Commune" : "Ville ou quartier"}><input id="sh-city" class="input" value=${f.city} onInput=${set("city")} placeholder="Cocody" /><//>`}
       <${Field} label="Présentation"><textarea id="sh-desc" class="input" value=${f.description} onInput=${set("description")} placeholder=${sv ? "Votre savoir-faire, vos références, vos horaires…" : im ? "Votre activité, vos zones, vos conditions de visite ou de réservation…" : "Ce que vous vendez, vos délais de livraison…"}></textarea><//>
       ${err && html`<span class="err-msg">${err}</span>`}
+      ${cur && html`<button type="button" class="link" style="order:99;align-self:center;color:#B91C1C;font-size:13.5px;margin-top:6px" onClick=${() => openSheet("confirm", { title: (sv ? "Fermer mon espace prestataire" : im ? "Fermer mon espace immobilier" : "Fermer ma boutique") + " ?", text: "« " + cur.name + " » et toutes ses annonces seront supprimées définitivement de Joyau. Cette action ne peut pas être annulée.", ok: sv || im ? "Fermer mon espace" : "Fermer ma boutique", fn: async () => { await q(sb.from("shops").delete().eq("id", cur.id)); delete CACHE["my-shops"]; UI.stack = []; toast(sv || im ? "Votre espace est fermé." : "Votre boutique est fermée."); } })}>${sv ? "Fermer mon espace prestataire" : im ? "Fermer mon espace immobilier" : "Fermer ma boutique"}</button>`}
       <${Busy} on=${busy} cls="btn btn-j btn-block" onClick=${submit}>${cur ? "Enregistrer" : sv ? "Créer mon espace prestataire" : im ? "Créer mon espace immobilier" : "Ouvrir ma boutique"}<//>
     </div></div>`;
 }

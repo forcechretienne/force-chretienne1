@@ -70,7 +70,8 @@ function JobSheet({ j }) {
           <span class="row" style="gap:8px">${a.cv_path && html`<button class="btn btn-line btn-sm grow" onClick=${() => openCv(a.cv_path)}><${Icon} n="file" s=${16} />Voir le CV</button>`}<button class="btn btn-ink btn-sm grow" onClick=${() => { UI.sheet = null; openChat(a.applicant); }}>Écrire</button></span></div>`)}
         <button class="btn btn-line btn-block" onClick=${() => { UI.sheet = null; push("jobForm", { edit: j }); }}><${Icon} n="edit" s=${17} />Modifier l'offre</button>
         <button class="btn btn-danger btn-block" onClick=${() => openSheet("confirm", { title: "Supprimer cette offre ?", text: "L'offre et ses candidatures seront supprimées.", ok: "Supprimer", fn: async () => { await q(sb.from("jobs").delete().eq("id", j.id)); toast("Offre supprimée."); } })}>Supprimer l'offre</button>`
-        : applied ? html`<button class="btn btn-ghost btn-block" disabled><${Icon} n="check" s=${18} />Candidature déjà envoyée</button>`
+        : applied ? html`<div class="col" style="gap:8px"><button class="btn btn-ghost btn-block" disabled><${Icon} n="check" s=${18} />Candidature déjà envoyée</button>
+            <button class="link" style="align-self:center;color:#B91C1C;font-size:13.5px" onClick=${() => openSheet("confirm", { title: "Retirer votre candidature ?", text: "Votre candidature à « " + j.title + " » sera retirée. Vous pourrez postuler de nouveau tant que l'offre est en ligne.", ok: "Retirer ma candidature", fn: async () => { await q(sb.from("applications").delete().eq("job_id", j.id).eq("applicant", uid())); delete CACHE["my-apps"]; toast("Candidature retirée."); } })}>Retirer ma candidature</button></div>`
         : html`<button class="btn btn-gold btn-block" onClick=${() => setApply(true)}>Postuler</button>`}
     </div>` : html`<div class="col" style="gap:14px">
       <h2 style="font-size:19px">Postuler · ${j.company}</h2>
