@@ -1028,23 +1028,23 @@ function Jobs() {
   const loading = (jobs.loading && !jobs.data) || (seek.loading && !seek.data);
   return html`<div>
     <div class="seg" style="margin-top:14px">${[["annonces", "Annonces"], ["recruteurs", "Recruteurs"], ["candidats", "Candidats"]].map(([k, l]) => html`<button key=${k} class=${seg === k ? "on" : ""} onClick=${() => setSeg(k)}>${l}</button>`)}</div>
-    ${seg === "annonces" ? html`
+    ${seg === "annonces" ? html`<div key="annonces">
       <div style="margin:16px 0 8px"><h2 style="font-size:20px">Annonces emploi</h2><span class="tiny muted">Offres des recruteurs et candidats disponibles</span></div>
       <div class="chips">${[["tout", "Tout"], ["offres", "Offres d'emploi"], ["candidats", "Candidats disponibles"]].map(([k, l]) => html`<button key=${k} class=${"chip" + (k === kind ? " on" : "")} onClick=${() => setKind(k)}>${l}</button>`)}</div>
       <div class="chips" style="margin-top:4px">${["Tous", "CDI", "CDD", "Stage", "Freelance", "Intérim"].map(x => html`<button key=${x} class=${"chip" + (x === c ? " on" : "")} style="font-size:13px" onClick=${() => setC(x)}>${x}</button>`)}</div>
       ${loading && html`<${Loading} />`}
       <div class="col" style="margin-top:8px">${list.map(e => e.t === "job" ? html`<${JobCard} key=${"j" + e.j.id} j=${e.j} />` : html`<${SeekerCard} key=${"s" + e.x.id} x=${e.x} />`)}</div>
-      ${!loading && !list.length && html`<${Empty} icon="brief" title="Aucune annonce pour l'instant" text="Recruteur ? Publiez une offre. Vous cherchez un emploi ? Publiez votre candidature." />`}`
-    : seg === "recruteurs" ? html`
+      ${!loading && !list.length && html`<${Empty} icon="brief" title="Aucune annonce pour l'instant" text="Recruteur ? Publiez une offre. Vous cherchez un emploi ? Publiez votre candidature." />`}</div>`
+    : seg === "recruteurs" ? html`<div key="recruteurs">
       <div class="card col" style="gap:4px;margin-top:16px;background:var(--gold-soft);border:0"><b>Vous recrutez ?</b><span class="small" style="color:#5B4612;line-height:1.5">Publiez votre offre : elle apparaît tout de suite dans les annonces, et vous recevez les candidatures ici.</span></div>
       ${allJ.filter(j => j.author === uid()).length > 0 && html`<p class="kind-tag" style="margin:16px 0 8px">Mes offres</p><div class="col">${allJ.filter(j => j.author === uid()).map(j => html`<${JobCard} key=${j.id} j=${j} />`)}</div>`}
       <p class="kind-tag" style="margin:18px 0 10px">Publier une offre d'emploi</p>
-      <${JobForm} inline />`
-    : html`
+      <${JobForm} inline /></div>`
+    : html`<div key="candidats">
       <div class="card col" style="gap:4px;margin-top:16px;background:var(--gold-soft);border:0"><b>Vous cherchez un emploi ?</b><span class="small" style="color:#5B4612;line-height:1.5">Publiez votre candidature : les recruteurs du réseau la voient dans les annonces et peuvent vous écrire. Pour répondre à une offre précise, ouvrez-la dans « Annonces » et touchez « Postuler ».</span></div>
       ${allS.filter(x => x.author === uid()).length > 0 && html`<p class="kind-tag" style="margin:16px 0 8px">Mes annonces de candidature</p><div class="col">${allS.filter(x => x.author === uid()).map(x => html`<${SeekerCard} key=${x.id} x=${x} />`)}</div>`}
       <p class="kind-tag" style="margin:18px 0 10px">Publier ma candidature</p>
-      <${SeekerForm} inline />`}
+      <${SeekerForm} inline /></div>`}
   </div>`;
 }
 /* ===== Annonces des candidats ===== */
