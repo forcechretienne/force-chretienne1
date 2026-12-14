@@ -385,6 +385,7 @@ function OverlayView({ o }) {
     case "jobForm": return html`<${JobForm} edit=${o.edit} />`;
     case "servForm": return html`<${ServForm} edit=${o.edit} />`;
     case "dealForm": return html`<${DealForm} edit=${o.edit} cat=${o.cat} />`;
+    case "seekerForm": return isMember() ? html`<${SeekerForm} edit=${o.edit} />` : null;
     case "applyForm": return isMember() ? html`<${ApplyForm} j=${o.j} />` : null;
     case "product": return html`<${Product} id=${o.id} />`;
     case "seller": return html`<${Seller} id=${o.id} />`;
@@ -411,6 +412,7 @@ function SheetView({ s }) {
     case "newMsg": return html`<${NewMsgSheet} />`;
     case "confirm": return html`<${ConfirmSheet} ...${s} />`;
     case "servView": return html`<${ServSheet} x=${s.x} />`;
+    case "seekView": return html`<${SeekerSheet} x=${s.x} />`;
     case "dealView": return html`<${DealSheet} x=${s.x} />`;
     case "tmpPw": return isAdmin() ? html`<${TmpPwSheet} p=${s.p} />` : null;
     case "installJoyau": return html`<${InstallJoyauSheet} />`;

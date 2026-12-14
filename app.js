@@ -1013,20 +1013,105 @@ function OppsTab() {
   </div>`;
 }
 
+const fetchSeekers = () => q(sb.from("seekers").select("*, a:profiles!seekers_author_fkey(" + PROFILE_COLS + ",cv_path)").order("created_at", { ascending: false }).limit(200));
 function Jobs() {
-  const [c, setC] = useState("Tous");
+  const [seg, setSeg0] = useState(UI.jobSeg || "annonces");
+  const setSeg = v => { UI.jobSeg = v; setSeg0(v); };
+  useEffect(() => { if (UI.jobSeg && UI.jobSeg !== seg) setSeg0(UI.jobSeg); });
+  const [kind, setKind] = useState("tout"); const [c, setC] = useState("Tous");
   const jobs = useData("jobs", () => q(sb.from("jobs").select("*").or("status.eq.online,author.eq." + uid()).order("created_at", { ascending: false }).limit(200)));
-  const all = jobs.data || [];
-  const mine = all.filter(j => j.author === uid());
-  const list = all.filter(j => j.status === "online" && j.author !== uid() && (c === "Tous" || j.contract === c));
+  const seek = useData("seekers", fetchSeekers);
+  const allJ = jobs.data || [], allS = seek.data || [];
+  const offres = allJ.filter(j => j.status === "online" && (c === "Tous" || j.contract === c)).map(j => ({ t: "job", at: j.created_at, j }));
+  const cands = allS.filter(x => c === "Tous" || ((x.details || {}).contrats || []).includes(c)).map(x => ({ t: "seek", at: x.created_at, x }));
+  const list = (kind === "offres" ? offres : kind === "candidats" ? cands : offres.concat(cands)).sort((a, b) => (b.at || "").localeCompare(a.at || ""));
+  const loading = (jobs.loading && !jobs.data) || (seek.loading && !seek.data);
   return html`<div>
-    <div class="row" style="justify-content:space-between;margin:18px 0 10px"><span><h2 style="font-size:20px">Offres d'emploi</h2><span class="tiny muted">Toutes validées par l'administrateur</span></span><button class="btn btn-gold btn-sm" onClick=${() => push("jobForm")}><${Icon} n="plus" s=${17} w=${2.6} />Publier</button></div>
-    <div class="chips">${["Tous", "CDI", "CDD", "Stage", "Freelance", "Intérim"].map(x => html`<button key=${x} class=${"chip" + (x === c ? " on" : "")} onClick=${() => setC(x)}>${x}</button>`)}</div>
-    ${jobs.loading && !jobs.data && html`<${Loading} />`}
-    ${mine.length > 0 && html`<p class="kind-tag" style="margin:14px 0 8px">Mes offres</p><div class="col">${mine.map(j => html`<${JobCard} key=${j.id} j=${j} />`)}</div><p class="kind-tag" style="margin:18px 0 8px">Offres des membres</p>`}
-    <div class="col" style="margin-top:8px">${list.map(j => html`<${JobCard} key=${j.id} j=${j} />`)}</div>
-    ${!jobs.loading && !list.length && html`<${Empty} icon="brief" title="Aucune offre pour l'instant" text="Recrutez parmi des professionnels de confiance : publiez la première offre." />`}
+    <div class="seg" style="margin-top:14px">${[["annonces", "Annonces"], ["recruteurs", "Recruteurs"], ["candidats", "Candidats"]].map(([k, l]) => html`<button key=${k} class=${seg === k ? "on" : ""} onClick=${() => setSeg(k)}>${l}</button>`)}</div>
+    ${seg === "annonces" ? html`
+      <div style="margin:16px 0 8px"><h2 style="font-size:20px">Annonces emploi</h2><span class="tiny muted">Offres des recruteurs et candidats disponibles</span></div>
+      <div class="chips">${[["tout", "Tout"], ["offres", "Offres d'emploi"], ["candidats", "Candidats disponibles"]].map(([k, l]) => html`<button key=${k} class=${"chip" + (k === kind ? " on" : "")} onClick=${() => setKind(k)}>${l}</button>`)}</div>
+      <div class="chips" style="margin-top:4px">${["Tous", "CDI", "CDD", "Stage", "Freelance", "Intérim"].map(x => html`<button key=${x} class=${"chip" + (x === c ? " on" : "")} style="font-size:13px" onClick=${() => setC(x)}>${x}</button>`)}</div>
+      ${loading && html`<${Loading} />`}
+      <div class="col" style="margin-top:8px">${list.map(e => e.t === "job" ? html`<${JobCard} key=${"j" + e.j.id} j=${e.j} />` : html`<${SeekerCard} key=${"s" + e.x.id} x=${e.x} />`)}</div>
+      ${!loading && !list.length && html`<${Empty} icon="brief" title="Aucune annonce pour l'instant" text="Recruteur ? Publiez une offre. Vous cherchez un emploi ? Publiez votre candidature." />`}`
+    : seg === "recruteurs" ? html`
+      <div class="card col" style="gap:4px;margin-top:16px;background:var(--gold-soft);border:0"><b>Vous recrutez ?</b><span class="small" style="color:#5B4612;line-height:1.5">Publiez votre offre : elle apparaît tout de suite dans les annonces, et vous recevez les candidatures ici.</span></div>
+      ${allJ.filter(j => j.author === uid()).length > 0 && html`<p class="kind-tag" style="margin:16px 0 8px">Mes offres</p><div class="col">${allJ.filter(j => j.author === uid()).map(j => html`<${JobCard} key=${j.id} j=${j} />`)}</div>`}
+      <p class="kind-tag" style="margin:18px 0 10px">Publier une offre d'emploi</p>
+      <${JobForm} inline />`
+    : html`
+      <div class="card col" style="gap:4px;margin-top:16px;background:var(--gold-soft);border:0"><b>Vous cherchez un emploi ?</b><span class="small" style="color:#5B4612;line-height:1.5">Publiez votre candidature : les recruteurs du réseau la voient dans les annonces et peuvent vous écrire. Pour répondre à une offre précise, ouvrez-la dans « Annonces » et touchez « Postuler ».</span></div>
+      ${allS.filter(x => x.author === uid()).length > 0 && html`<p class="kind-tag" style="margin:16px 0 8px">Mes annonces de candidature</p><div class="col">${allS.filter(x => x.author === uid()).map(x => html`<${SeekerCard} key=${x.id} x=${x} />`)}</div>`}
+      <p class="kind-tag" style="margin:18px 0 10px">Publier ma candidature</p>
+      <${SeekerForm} inline />`}
   </div>`;
+}
+/* ===== Annonces des candidats ===== */
+function SeekerCard({ x }) {
+  const d = x.details || {};
+  return html`<button class="card job" style="width:100%;text-align:left" onClick=${() => openSheet("seekView", { x })}>
+    <span class="row" style="align-items:flex-start"><${Avatar} p=${x.a} size=${46} /><span class="grow" style="min-width:0"><span class="tiny bold" style="color:var(--gold-ink)">CANDIDAT DISPONIBLE</span><br /><b style="font-size:15.5px;line-height:1.3">${x.title}</b><br /><span class="small muted">${fullName(x.a)}${d.commune ? " · " + d.commune : ""}</span></span></span>
+    <span class="row" style="gap:6px;flex-wrap:wrap">${d.domaine && html`<span class="pill pill-gold">${d.domaine}</span>`}${d.exp && html`<span class="pill pill-grey">${d.exp}</span>`}${d.diplome && html`<span class="pill pill-grey">${d.diplome}</span>`}${(d.contrats || []).length > 0 && html`<span class="pill pill-grey">${d.contrats.join(", ")}</span>`}<span class="tiny muted" style="margin-left:auto">${ago(x.created_at)}</span></span>
+  </button>`;
+}
+function SeekerSheet({ x }) {
+  const d = x.details || {}, mine = x.author === uid(), cv = x.cv_path || (x.a && x.a.cv_path);
+  const rows = [["Domaine", d.domaine], ["Expérience", d.exp], ["Diplôme", [d.diplome, d.intitule].filter(Boolean).join(" · ")], ["Compétences", d.competences], ["Langues", (d.langues || []).join(", ")], ["Contrat souhaité", (d.contrats || []).join(", ")], ["Disponibilité", d.dispo], ["Commune", d.commune], ["Permis", d.permis]].filter(r => r[1]);
+  return html`<${Sheet}><div class="col" style="gap:12px">
+    <span class="row"><${Avatar} p=${x.a} size=${50} /><span class="grow"><b>${fullName(x.a)}</b><${Verified} s=${14} /><br /><span class="tiny muted">${jobLine(x.a)}</span></span></span>
+    <span class="tiny bold" style="color:var(--gold-ink)">CANDIDAT DISPONIBLE · ${ago(x.created_at)}</span>
+    <h2 style="font-size:20px;line-height:1.25;margin-top:-6px">${x.title}</h2>
+    ${rows.length > 0 && html`<div class="specs" style="margin:0;border-color:var(--line)"><dl>${rows.map(([l, v]) => html`<div key=${l}><dt>${l}</dt><dd>${v}</dd></div>`)}</dl></div>`}
+    ${d.message && html`<p style="line-height:1.6;white-space:pre-wrap">${d.message}</p>`}
+    ${cv && html`<button class="btn btn-line btn-block" onClick=${() => openCvFile(cv)}><${Icon} n="file" s=${17} />Voir le CV</button>`}
+    ${!mine ? html`<span class="row" style="gap:8px"><button class="btn btn-ink grow" onClick=${() => { UI.sheet = null; openChat(x.author); }}><${Icon} n="chat" s=${17} />Contacter</button><button class="btn btn-ghost grow" onClick=${() => { UI.sheet = null; push("profile", { id: x.author }); }}>Voir le profil</button></span>
+        ${isAdmin() && html`<button class="link" style="align-self:center;color:#B91C1C;font-size:13.5px" onClick=${() => openSheet("confirm", { title: "Retirer cette annonce ?", text: "L'annonce de " + fullName(x.a) + " ne sera plus visible.", ok: "Retirer", fn: async () => { await q(sb.from("seekers").delete().eq("id", x.id)); toast("Annonce retirée."); } })}>Retirer (administrateur)</button>`}`
+      : html`<span class="row" style="gap:8px"><button class="btn btn-line grow" onClick=${() => { UI.sheet = null; push("seekerForm", { edit: x }); }}><${Icon} n="edit" s=${16} />Modifier</button><button class="btn btn-danger grow" onClick=${() => openSheet("confirm", { title: "Retirer votre annonce ?", text: "Elle ne sera plus visible par les recruteurs.", ok: "Retirer", fn: async () => { await q(sb.from("seekers").delete().eq("id", x.id)); toast("Annonce retirée."); } })}>Retirer</button></span>`}
+  </div><//>`;
+}
+function SeekerForm({ edit, inline }) {
+  const me = S.me || {}, e0 = edit || {}, d0 = e0.details || {};
+  const [title, setTitle] = useState(e0.title || "");
+  const [d, setD] = useState(Object.assign({ domaine: me.secteur || "", commune: me.ville || "", exp: "", diplome: "", intitule: "", competences: "", langues: ["Français"], contrats: [], dispo: "", permis: "", message: "" }, d0));
+  const [cv, setCv] = useState(null); const [useProfil, setUseProfil] = useState(!e0.cv_path || e0.cv_path === me.cv_path);
+  const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
+  const set = k => e => setD(Object.assign({}, d, { [k]: e.target.value }));
+  const pick = (k, v) => setD(Object.assign({}, d, { [k]: d[k] === v ? "" : v }));
+  const tog = (k, v) => setD(Object.assign({}, d, { [k]: (d[k] || []).includes(v) ? d[k].filter(x => x !== v) : (d[k] || []).concat([v]) }));
+  const chips = (k, opts, multi) => html`<div class="row" style="gap:8px;flex-wrap:wrap">${opts.map(o => html`<button type="button" key=${o} id=${"sk-" + k + "-" + o.replace(/\W+/g, "")} class=${"chip" + ((multi ? (d[k] || []).includes(o) : d[k] === o) ? " on" : "")} style="margin:0" onClick=${() => multi ? tog(k, o) : pick(k, o)}>${o}</button>`)}</div>`;
+  const submit = async () => {
+    if (!title.trim() || !d.domaine.trim() || !d.exp || !d.diplome || !d.dispo) { setErr("Indiquez le poste recherché, votre domaine, votre expérience, votre diplôme et votre disponibilité."); return; }
+    if (!(useProfil && me.cv_path) && !cv && !e0.cv_path) { setErr("Joignez votre CV (Word, PDF ou photo)."); return; }
+    setBusy(true);
+    try {
+      const cv_path = useProfil && me.cv_path ? me.cv_path : cv ? await uploadDoc("cvs", cv, "cv-annonce") : e0.cv_path || "";
+      const details = {}; Object.keys(d).forEach(k => { const v = d[k]; if (Array.isArray(v) ? v.length : String(v || "").trim()) details[k] = Array.isArray(v) ? v : String(v).trim(); });
+      const row = { title: title.trim(), details, cv_path };
+      if (edit) await q(sb.from("seekers").update(row).eq("id", edit.id)); else await q(sb.from("seekers").insert(Object.assign({ author: uid() }, row)));
+      UI.stack = []; UI.opp = "jobs"; UI.jobSeg = "annonces"; UI.tab = "opps"; refresh(); toast(edit ? "Annonce modifiée." : "Votre candidature est publiée dans les annonces.");
+    } catch (e) { fail(e); }
+    setBusy(false);
+  };
+  const body = html`<div class="col" style="gap:14px">
+    <div class="row card"><${Avatar} p=${me} size=${42} /><span class="grow"><b>${fullName(me)}</b><br /><span class="small muted">Votre profil est joint à l'annonce</span></span></div>
+    <${Field} label="Poste recherché" req><input id="sk-title" class="input" value=${title} onInput=${e => setTitle(e.target.value)} placeholder="Ex. Comptable, Chauffeur, Assistante de direction" /><//>
+    <${Field} label="Domaine d'activité" req><${SecteurInput} id="sk-domaine" value=${d.domaine} onInput=${set("domaine")} /><//>
+    <${Field} label="Années d'expérience" req>${chips("exp", AF_EXP)}<//>
+    <${Field} label="Plus haut diplôme" req>${chips("diplome", OF.niveau.o)}<//>
+    <${Field} label="Intitulé du diplôme"><input id="sk-intitule" class="input" value=${d.intitule} onInput=${set("intitule")} placeholder="Ex. BTS Finance-Comptabilité" /><//>
+    <${Field} label="Compétences principales"><input id="sk-comp" class="input" value=${d.competences} onInput=${set("competences")} placeholder="Ex. Excel, Sage, fiscalité" /><//>
+    <${Field} label="Langues parlées">${chips("langues", AF_LANG, true)}<//>
+    <${Field} label="Type de contrat souhaité">${chips("contrats", ["CDI", "CDD", "Stage", "Freelance", "Intérim"], true)}<//>
+    <${Field} label="Disponibilité" req>${chips("dispo", ["Immédiate", "Sous 1 mois", "Sous 3 mois"])}<//>
+    <div class="pf-grid"><${Field} label="Commune"><input id="sk-commune" class="input" value=${d.commune} onInput=${set("commune")} placeholder="Ex. Yopougon" /><//><${Field} label="Permis de conduire">${chips("permis", ["Oui", "Non"])}<//></div>
+    <${Field} label="Présentation" hint="Quelques lignes : ce que vous savez faire et ce que vous cherchez."><textarea id="sk-msg" class="input" value=${d.message} onInput=${set("message")}></textarea><//>
+    <${Field} label="CV" req>${useProfil && me.cv_path ? html`<div class="row card" style="gap:10px"><${Icon} n="file" s=${20} c="#8E6A1C" /><span class="grow small"><b>Le CV de mon profil sera joint</b></span><button type="button" class="link" style="font-size:13px" onClick=${() => openCvFile(me.cv_path)}>Voir</button></div>` : html`<${DocUpload} id="sk-cv" label=${e0.cv_path && !cv ? "Remplacer le CV joint" : "Joindre mon CV"} file=${cv} onFile=${setCv} />`}
+      ${me.cv_path && html`<button type="button" class="link" style="font-size:13px;margin-top:6px" onClick=${() => setUseProfil(!useProfil)}>${useProfil ? "Joindre un autre CV" : "Utiliser le CV de mon profil"}</button>`}<//>
+    ${err && html`<span class="err-msg">${err}</span>`}
+    <${Busy} on=${busy} onClick=${submit}>${edit ? "Enregistrer les modifications" : "Publier ma candidature"}<//>
+  </div>`;
+  return inline ? body : html`<div class="overlay"><${OvHead} title=${edit ? "Modifier mon annonce" : "Publier ma candidature"} /><div class="ov-body">${body}</div></div>`;
 }
 
 function JobSheet({ j }) {
@@ -1058,7 +1143,7 @@ function JobSheet({ j }) {
       <${Rows} rows=${ofRows(["secteur", "temps", "niveau", "exp", "postes"], j.details || {})} />
       ${poster.data && j.author !== uid() && html`<div class="row small muted"><${Avatar} p=${poster.data} size=${30} />Publiée par ${fullName(poster.data)} · ${ago(j.created_at)}</div>`}
       ${j.author === uid() ? html`
-        <div class="demo-note">${j.status === "pending" ? "Votre offre est en attente : l'administrateur la vérifie avant publication." : j.status === "refused" ? "Cette offre n'a pas été validée par l'administrateur." : "Votre offre est en ligne."}</div>
+        <div class="demo-note">${j.status === "refused" ? "Cette offre a été retirée par l'administrateur." : "Votre offre est en ligne."}</div>
         <b style="margin-top:4px">Candidatures reçues (${(received.data || []).length})</b>
         ${(received.data || []).map(a => html`<${AppCard} key=${a.id} a=${a} j=${j} />`)}
         <button class="btn btn-line btn-block" onClick=${() => { UI.sheet = null; push("jobForm", { edit: j }); }}><${Icon} n="edit" s=${17} />Modifier l'offre</button>
@@ -1142,7 +1227,7 @@ function Gallery({ pics, fallback }) {
 function Rows({ rows }) { return rows.length ? html`<div class="specs" style="margin:0"><dl>${rows.map(([l, v]) => html`<div key=${l}><dt>${l}</dt><dd>${v}</dd></div>`)}</dl></div>` : null; }
 
 /* ===== Offre d'emploi ===== */
-function JobForm({ edit }) {
+function JobForm({ edit, inline }) {
   const e0 = edit || {}, d0 = e0.details || {};
   const [f, setF] = useState({ title: e0.title || "", company: e0.company || (S.me && S.me.entreprise) || "", place: e0.place || "", contract: e0.contract || "CDI", salary: e0.salary && e0.salary !== "Selon profil" ? e0.salary : "", description: e0.description || "" });
   const [d, setD] = useState(Object.assign({ postuler: "app" }, d0));
@@ -1158,15 +1243,12 @@ function JobForm({ edit }) {
       const row = { title: f.title.trim(), company: f.company.trim(), place: f.place.trim(), contract: f.contract, salary: f.salary.trim() || "Selon profil", description: f.description.trim(), details: d };
       if (edit) await q(sb.from("jobs").update(row).eq("id", edit.id));
       else await q(sb.from("jobs").insert(Object.assign({ author: uid() }, row)));
-      UI.stack = []; UI.opp = "jobs"; UI.tab = "opps"; refresh();
-      toast(isAdmin() ? (edit ? "Offre modifiée." : "Offre publiée.") : edit ? (e0.status === "online" ? "Offre modifiée. Elle sera de nouveau visible après validation." : "Offre modifiée.") : "Offre envoyée. Elle sera publiée après validation.");
+      UI.stack = []; UI.opp = "jobs"; UI.jobSeg = "annonces"; UI.tab = "opps"; refresh();
+      toast(edit ? "Offre modifiée." : "Offre publiée : elle est visible dans les annonces.");
     } catch (e) { fail(e); }
     setBusy(false);
   };
-  return html`<div class="overlay">
-    <${OvHead} title=${edit ? "Modifier l'offre d'emploi" : "Publier une offre d'emploi"} />
-    <div class="ov-body col" style="gap:14px">
-      ${!isAdmin() && html`<div class="demo-note" style="background:var(--gold-soft);color:#5B4612"><b>Validation obligatoire.</b> ${edit ? "Une offre modifiée est revérifiée par l'administrateur avant d'être de nouveau visible." : "Chaque offre est vérifiée par l'administrateur avant d'être visible."}</div>`}
+  const body = html`<div class="col" style="gap:14px">
       <b class="kind-tag">Le poste</b>
       <${Field} label="Intitulé du poste" req><input id="jf-title" class="input" value=${f.title} onInput=${set("title")} placeholder="Assistant(e) commercial(e)" /><//>
       <${Field} label="Type de contrat"><div class="chips" style="margin:0;padding:0;flex-wrap:wrap">${["CDI", "CDD", "Stage", "Freelance", "Intérim"].map(x => html`<button key=${x} class=${"chip" + (f.contract === x ? " on" : "")} onClick=${() => setF(Object.assign({}, f, { contract: x }))}>${x}</button>`)}</div><//>
@@ -1187,9 +1269,9 @@ function JobForm({ edit }) {
       ${d.postuler === "tel" && html`<${Field} label="Numéro à appeler" req><input id="jf-contact" class="input" inputmode="tel" value=${d.contact || ""} onInput=${e => setd("contact", e.target.value)} placeholder="07 00 00 00 00" /><//>`}
       ${d.postuler === "app" && html`<span class="tiny muted" style="margin-top:-6px">Les candidats envoient leur profil, un message et leur CV ; vous les retrouvez dans votre offre.</span>`}
       ${err && html`<span class="err-msg">${err}</span>`}
-      <${Busy} on=${busy} onClick=${submit}>${edit ? "Enregistrer les modifications" : isAdmin() ? "Publier l'offre" : "Envoyer pour validation"}<//>
-    </div>
-  </div>`;
+      <${Busy} on=${busy} onClick=${submit}>${edit ? "Enregistrer les modifications" : "Publier l'offre"}<//>
+    </div>`;
+  return inline ? body : html`<div class="overlay"><${OvHead} title=${edit ? "Modifier l'offre d'emploi" : "Publier une offre d'emploi"} /><div class="ov-body">${body}</div></div>`;
 }
 
 /* ===== Services entre membres ===== */
@@ -2919,6 +3001,7 @@ function OverlayView({ o }) {
     case "jobForm": return html`<${JobForm} edit=${o.edit} />`;
     case "servForm": return html`<${ServForm} edit=${o.edit} />`;
     case "dealForm": return html`<${DealForm} edit=${o.edit} cat=${o.cat} />`;
+    case "seekerForm": return isMember() ? html`<${SeekerForm} edit=${o.edit} />` : null;
     case "applyForm": return isMember() ? html`<${ApplyForm} j=${o.j} />` : null;
     case "product": return html`<${Product} id=${o.id} />`;
     case "seller": return html`<${Seller} id=${o.id} />`;
@@ -2945,6 +3028,7 @@ function SheetView({ s }) {
     case "newMsg": return html`<${NewMsgSheet} />`;
     case "confirm": return html`<${ConfirmSheet} ...${s} />`;
     case "servView": return html`<${ServSheet} x=${s.x} />`;
+    case "seekView": return html`<${SeekerSheet} x=${s.x} />`;
     case "dealView": return html`<${DealSheet} x=${s.x} />`;
     case "tmpPw": return isAdmin() ? html`<${TmpPwSheet} p=${s.p} />` : null;
     case "installJoyau": return html`<${InstallJoyauSheet} />`;

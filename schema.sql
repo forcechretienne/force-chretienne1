@@ -1265,5 +1265,62 @@ alter table public.profiles add column if not exists cover_url text not null def
 
 select 'couverture OK' as resultat;
 
+-- ---------------------------------------------------------------------
+-- 27. Emplois : offres publiées sans validation, annonces des candidats
+-- ---------------------------------------------------------------------
+-- Les offres d'emploi sont en ligne dès leur publication (l'administrateur peut toujours les retirer)
+create or replace function public.jobs_guard() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_admin() then
+    if tg_op = 'INSERT' then new.status := 'online';
+    else new.status := old.status; end if;
+  end if;
+  if tg_op = 'UPDATE' and new.status <> old.status then
+    if new.status = 'refused' then perform public.notify(new.author, 'job', 'Votre offre « ' || new.title || ' » a été retirée par l''administrateur.', 'opps'); end if;
+  end if;
+  return new;
+end $$;
+update public.jobs set status = 'online' where status = 'pending';
+
+-- Annonces des candidats (« je cherche un emploi »)
+create table if not exists public.seekers (
+  id uuid primary key default gen_random_uuid(),
+  author uuid not null references public.profiles(id) on delete cascade,
+  title text not null check (char_length(title) between 2 and 160),
+  details jsonb not null default '{}'::jsonb,
+  cv_path text not null default '',
+  created_at timestamptz not null default now()
+);
+alter table public.seekers enable row level security;
+drop policy if exists "voir les candidats" on public.seekers;
+create policy "voir les candidats" on public.seekers for select using (public.is_active() or public.is_admin());
+drop policy if exists "publier sa candidature" on public.seekers;
+create policy "publier sa candidature" on public.seekers for insert with check (author = auth.uid() and public.is_active());
+drop policy if exists "modifier sa candidature" on public.seekers;
+create policy "modifier sa candidature" on public.seekers for update using (author = auth.uid()) with check (author = auth.uid());
+drop policy if exists "retirer sa candidature publiee" on public.seekers;
+create policy "retirer sa candidature publiee" on public.seekers for delete using (author = auth.uid() or public.is_admin());
+grant select, insert, update, delete on public.seekers to authenticated;
+
+-- Les membres peuvent ouvrir le CV joint à une annonce de candidat
+drop policy if exists "fc cartes et cv prives" on storage.objects;
+create policy "fc cartes et cv prives" on storage.objects for select to authenticated
+  using (
+    bucket_id in ('cards','cvs') and (
+      (storage.foldername(name))[1] = auth.uid()::text
+      or public.is_admin()
+      or (bucket_id = 'cvs' and exists (
+        select 1 from public.applications a join public.jobs j on j.id = a.job_id
+        where storage.objects.name in (a.cv_path, a.letter_path, a.photo_path) and j.author = auth.uid()))
+      or (bucket_id = 'cvs' and public.is_active() and exists (
+        select 1 from public.profiles p where p.cv_path <> '' and p.cv_path = storage.objects.name and p.status = 'active'))
+      or (bucket_id = 'cvs' and public.is_active() and exists (
+        select 1 from public.seekers s where s.cv_path <> '' and s.cv_path = storage.objects.name))
+    )
+  );
+
+select 'emplois OK' as resultat;
+
 -- Fin. Vérification : la requête suivante doit afficher les deux e-mails administrateurs.
 select email as administrateurs from public.admin_emails;

@@ -127,3 +127,7 @@ Couleurs : Force Chrétienne = blanc, gris anthracite #23262D, or brillant ; Joy
 
 ## Photo de couverture (section 26)
 - profiles.cover_url (bucket public avatars). « Ajouter une couverture / Changer / retirer » en haut de « Mon profil » ; affichée sur tous les profils et dans la colonne de gauche sur ordinateur.
+
+## Emplois : Annonces · Recruteurs · Candidats (section 27)
+- Offres d'emploi en ligne dès la publication (plus de validation ; l'administrateur peut retirer). Table seekers : annonces des candidats (poste recherché, domaine, expérience, diplôme, contrat, disponibilité, CV), visibles par les membres, sans validation.
+- Onglet Annonces : offres et candidats mêlés, filtres Tout / Offres d'emploi / Candidats disponibles + contrat. Recruteurs : formulaire d'offre + mes offres. Candidats : formulaire d'annonce + mes annonces.
