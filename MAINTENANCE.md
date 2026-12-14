@@ -131,3 +131,6 @@ Couleurs : Force Chrétienne = blanc, gris anthracite #23262D, or brillant ; Joy
 ## Emplois : Annonces · Recruteurs · Candidats (section 27)
 - Offres d'emploi en ligne dès la publication (plus de validation ; l'administrateur peut retirer). Table seekers : annonces des candidats (poste recherché, domaine, expérience, diplôme, contrat, disponibilité, CV), visibles par les membres, sans validation.
 - Onglet Annonces : offres et candidats mêlés, filtres Tout / Offres d'emploi / Candidats disponibles + contrat. Recruteurs : formulaire d'offre + mes offres. Candidats : formulaire d'annonce + mes annonces.
+
+## CV retiré du profil (section 28)
+- Plus de rubrique « Mon CV » ni de « Voir le CV » sur les profils : le CV (Word, PDF ou image) est chargé à chaque candidature et à chaque annonce de candidat. Les CV de profil existants ont été détachés ; les candidatures déjà envoyées gardent leur CV.

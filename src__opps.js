@@ -24,7 +24,7 @@ function OppsTab() {
   </div>`;
 }
 
-const fetchSeekers = () => q(sb.from("seekers").select("*, a:profiles!seekers_author_fkey(" + PROFILE_COLS + ",cv_path)").order("created_at", { ascending: false }).limit(200));
+const fetchSeekers = () => q(sb.from("seekers").select("*, a:profiles!seekers_author_fkey(" + PROFILE_COLS + ")").order("created_at", { ascending: false }).limit(200));
 function Jobs() {
   const [seg, setSeg0] = useState(UI.jobSeg || "annonces");
   const setSeg = v => { UI.jobSeg = v; setSeg0(v); };
@@ -67,7 +67,7 @@ function SeekerCard({ x }) {
   </button>`;
 }
 function SeekerSheet({ x }) {
-  const d = x.details || {}, mine = x.author === uid(), cv = x.cv_path || (x.a && x.a.cv_path);
+  const d = x.details || {}, mine = x.author === uid(), cv = x.cv_path;
   const rows = [["Domaine", d.domaine], ["Expérience", d.exp], ["Diplôme", [d.diplome, d.intitule].filter(Boolean).join(" · ")], ["Compétences", d.competences], ["Langues", (d.langues || []).join(", ")], ["Contrat souhaité", (d.contrats || []).join(", ")], ["Disponibilité", d.dispo], ["Commune", d.commune], ["Permis", d.permis]].filter(r => r[1]);
   return html`<${Sheet}><div class="col" style="gap:12px">
     <span class="row"><${Avatar} p=${x.a} size=${50} /><span class="grow"><b>${fullName(x.a)}</b><${Verified} s=${14} /><br /><span class="tiny muted">${jobLine(x.a)}</span></span></span>
@@ -85,7 +85,7 @@ function SeekerForm({ edit, inline }) {
   const me = S.me || {}, e0 = edit || {}, d0 = e0.details || {};
   const [title, setTitle] = useState(e0.title || "");
   const [d, setD] = useState(Object.assign({ domaine: me.secteur || "", commune: me.ville || "", exp: "", diplome: "", intitule: "", competences: "", langues: ["Français"], contrats: [], dispo: "", permis: "", message: "" }, d0));
-  const [cv, setCv] = useState(null); const [useProfil, setUseProfil] = useState(!e0.cv_path || e0.cv_path === me.cv_path);
+  const [cv, setCv] = useState(null);
   const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
   const set = k => e => setD(Object.assign({}, d, { [k]: e.target.value }));
   const pick = (k, v) => setD(Object.assign({}, d, { [k]: d[k] === v ? "" : v }));
@@ -93,10 +93,10 @@ function SeekerForm({ edit, inline }) {
   const chips = (k, opts, multi) => html`<div class="row" style="gap:8px;flex-wrap:wrap">${opts.map(o => html`<button type="button" key=${o} id=${"sk-" + k + "-" + o.replace(/\W+/g, "")} class=${"chip" + ((multi ? (d[k] || []).includes(o) : d[k] === o) ? " on" : "")} style="margin:0" onClick=${() => multi ? tog(k, o) : pick(k, o)}>${o}</button>`)}</div>`;
   const submit = async () => {
     if (!title.trim() || !d.domaine.trim() || !d.exp || !d.diplome || !d.dispo) { setErr("Indiquez le poste recherché, votre domaine, votre expérience, votre diplôme et votre disponibilité."); return; }
-    if (!(useProfil && me.cv_path) && !cv && !e0.cv_path) { setErr("Joignez votre CV (Word, PDF ou photo)."); return; }
+    if (!cv && !e0.cv_path) { setErr("Joignez votre CV (Word, PDF ou photo)."); return; }
     setBusy(true);
     try {
-      const cv_path = useProfil && me.cv_path ? me.cv_path : cv ? await uploadDoc("cvs", cv, "cv-annonce") : e0.cv_path || "";
+      const cv_path = cv ? await uploadDoc("cvs", cv, "cv-annonce") : e0.cv_path || "";
       const details = {}; Object.keys(d).forEach(k => { const v = d[k]; if (Array.isArray(v) ? v.length : String(v || "").trim()) details[k] = Array.isArray(v) ? v : String(v).trim(); });
       const row = { title: title.trim(), details, cv_path };
       if (edit) await q(sb.from("seekers").update(row).eq("id", edit.id)); else await q(sb.from("seekers").insert(Object.assign({ author: uid() }, row)));
@@ -117,8 +117,7 @@ function SeekerForm({ edit, inline }) {
     <${Field} label="Disponibilité" req>${chips("dispo", ["Immédiate", "Sous 1 mois", "Sous 3 mois"])}<//>
     <div class="pf-grid"><${Field} label="Commune"><input id="sk-commune" class="input" value=${d.commune} onInput=${set("commune")} placeholder="Ex. Yopougon" /><//><${Field} label="Permis de conduire">${chips("permis", ["Oui", "Non"])}<//></div>
     <${Field} label="Présentation" hint="Quelques lignes : ce que vous savez faire et ce que vous cherchez."><textarea id="sk-msg" class="input" value=${d.message} onInput=${set("message")}></textarea><//>
-    <${Field} label="CV" req>${useProfil && me.cv_path ? html`<div class="row card" style="gap:10px"><${Icon} n="file" s=${20} c="#8E6A1C" /><span class="grow small"><b>Le CV de mon profil sera joint</b></span><button type="button" class="link" style="font-size:13px" onClick=${() => openCvFile(me.cv_path)}>Voir</button></div>` : html`<${DocUpload} id="sk-cv" label=${e0.cv_path && !cv ? "Remplacer le CV joint" : "Joindre mon CV"} file=${cv} onFile=${setCv} />`}
-      ${me.cv_path && html`<button type="button" class="link" style="font-size:13px;margin-top:6px" onClick=${() => setUseProfil(!useProfil)}>${useProfil ? "Joindre un autre CV" : "Utiliser le CV de mon profil"}</button>`}<//>
+    <${Field} label="CV" req hint=${e0.cv_path && !cv ? "Un CV est déjà joint à cette annonce : ajoutez-en un autre pour le remplacer." : ""}>${e0.cv_path && !cv ? html`<div class="row card" style="gap:10px;margin-bottom:8px"><${Icon} n="file" s=${20} c="#8E6A1C" /><span class="grow small"><b>CV actuel</b></span><button type="button" class="link" style="font-size:13px" onClick=${() => openCvFile(e0.cv_path)}>Voir</button></div>` : ""}<${DocUpload} id="sk-cv" label=${e0.cv_path ? "Remplacer le CV" : "Joindre mon CV"} file=${cv} onFile=${setCv} /><//>
     ${err && html`<span class="err-msg">${err}</span>`}
     <${Busy} on=${busy} onClick=${submit}>${edit ? "Enregistrer les modifications" : "Publier ma candidature"}<//>
   </div>`;
@@ -475,7 +474,7 @@ function ApplyForm({ j }) {
   const me = S.me || {};
   const [d, setD] = useState({ tel: me.tel || me.whatsapp || "", mail: me.mail || "", commune: me.ville || "", situation: "", poste: [me.profession, me.entreprise].filter(Boolean).join(" · "), exp: "", diplome: "", intitule: "", ecole: "", competences: "", langues: ["Français"], permis: "", dispo: "", dispo_date: "", pretentions: "" });
   const [msg, setMsg] = useState("");
-  const [cv, setCv] = useState(null); const [cvMode, setCvMode] = useState(me.cv_path ? "profil" : "fichier");
+  const [cv, setCv] = useState(null);
   const [lt, setLt] = useState(null);
   const [ph, setPh] = useState(null); const [phPrev, setPhPrev] = useState("");
   const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
@@ -486,10 +485,10 @@ function ApplyForm({ j }) {
   const send = async () => {
     if (!d.situation || !d.exp || !d.diplome || !d.dispo) { setErr("Indiquez votre situation, vos années d'expérience, votre plus haut diplôme et votre disponibilité."); return; }
     if (d.dispo === "À une date précise" && !d.dispo_date) { setErr("Indiquez la date à laquelle vous êtes disponible."); return; }
-    if (cvMode === "profil" ? !me.cv_path : !cv) { setErr("Joignez votre CV (Word, PDF ou photo)."); return; }
+    if (!cv) { setErr("Joignez votre CV (Word, PDF ou photo)."); return; }
     setBusy(true);
     try {
-      const cv_path = cvMode === "profil" ? me.cv_path : await uploadDoc("cvs", cv, "cv");
+      const cv_path = await uploadDoc("cvs", cv, "cv");
       const letter_path = lt ? await uploadDoc("cvs", lt, "lettre") : "";
       const photo_path = ph ? await uploadFile("cvs", ph, "photo") : "";
       const details = {}; Object.keys(d).forEach(k => { const v = d[k]; if (Array.isArray(v) ? v.length : String(v).trim()) details[k] = Array.isArray(v) ? v : String(v).trim(); });
@@ -522,8 +521,7 @@ function ApplyForm({ j }) {
       ${d.dispo === "À une date précise" && html`<${Field} label="À partir du"><input id="af-date" class="input" type="date" value=${d.dispo_date} onInput=${set("dispo_date")} /><//>`}
       <${Field} label="Prétentions salariales" hint="Facultatif."><input id="af-pret" class="input" value=${d.pretentions} onInput=${set("pretentions")} placeholder="Ex. 400 000 F par mois" /><//>
       <b class="kind-tag" style="margin-top:6px">Documents</b>
-      <${Field} label="CV" req>${cvMode === "profil" ? html`<div class="row card" style="gap:10px"><${Icon} n="file" s=${20} c="#8E6A1C" /><span class="grow small"><b>Le CV de mon profil sera joint</b><br /><span class="muted">${me.cv_at ? "Mis à jour le " + new Date(me.cv_at).toLocaleDateString("fr-FR") : ""}</span></span><button type="button" class="link" style="font-size:13px" onClick=${() => openCvFile(me.cv_path)}>Voir</button></div>` : html`<${DocUpload} id="af-cv" label="Joindre mon CV" file=${cv} onFile=${setCv} />`}
-        ${me.cv_path && html`<button type="button" class="link" style="font-size:13px;margin-top:6px" onClick=${() => setCvMode(cvMode === "profil" ? "fichier" : "profil")}>${cvMode === "profil" ? "Joindre un autre CV pour cette offre" : "Utiliser le CV de mon profil"}</button>`}<//>
+      <${Field} label="CV" req><${DocUpload} id="af-cv" label="Joindre mon CV" file=${cv} onFile=${setCv} /><//>
       <${Field} label="Lettre de motivation" hint="Facultatif."><${DocUpload} id="af-lt" label="Joindre ma lettre" file=${lt} onFile=${setLt} /><//>
       <${Field} label="Photo professionnelle" hint="Facultatif : photo de type identité, en buste, sur fond neutre."><${Upload} id="af-photo" icon="camera" label="Ajouter une photo" sub="Sinon, votre photo de profil est utilisée" preview=${phPrev} max=${900} onFile=${(b, u) => { setPh(b); setPhPrev(u); }} /><//>
       <${Field} label="Message de motivation"><textarea id="apply-msg" class="input" value=${msg} onInput=${e => setMsg(e.target.value)} placeholder="Pourquoi ce poste vous intéresse et ce que vous apporterez…"></textarea><//>

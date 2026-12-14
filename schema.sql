@@ -1322,5 +1322,28 @@ create policy "fc cartes et cv prives" on storage.objects for select to authenti
 
 select 'emplois OK' as resultat;
 
+-- ---------------------------------------------------------------------
+-- 28. CV retiré des profils : il est joint à chaque candidature
+-- ---------------------------------------------------------------------
+alter table public.profiles disable trigger trg_profiles_guard;
+update public.profiles set cv_path = '', cv_at = null where cv_path <> '';
+alter table public.profiles enable trigger trg_profiles_guard;
+
+drop policy if exists "fc cartes et cv prives" on storage.objects;
+create policy "fc cartes et cv prives" on storage.objects for select to authenticated
+  using (
+    bucket_id in ('cards','cvs') and (
+      (storage.foldername(name))[1] = auth.uid()::text
+      or public.is_admin()
+      or (bucket_id = 'cvs' and exists (
+        select 1 from public.applications a join public.jobs j on j.id = a.job_id
+        where storage.objects.name in (a.cv_path, a.letter_path, a.photo_path) and j.author = auth.uid()))
+      or (bucket_id = 'cvs' and public.is_active() and exists (
+        select 1 from public.seekers s where s.cv_path <> '' and s.cv_path = storage.objects.name))
+    )
+  );
+
+select 'cv des profils retire' as resultat;
+
 -- Fin. Vérification : la requête suivante doit afficher les deux e-mails administrateurs.
 select email as administrateurs from public.admin_emails;
