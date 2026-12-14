@@ -124,3 +124,6 @@ Couleurs : Force Chrétienne = blanc, gris anthracite #23262D, or brillant ; Joy
 
 ## CV et lettre : Word, PDF ou image
 - DocUpload / uploadDoc (src__core.js) : .doc, .docx, .pdf ou image (compressée) ; 6 Mo max. Utilisé pour le CV du profil, le CV et la lettre des candidatures.
+
+## Photo de couverture (section 26)
+- profiles.cover_url (bucket public avatars). « Ajouter une couverture / Changer / retirer » en haut de « Mon profil » ; affichée sur tous les profils et dans la colonne de gauche sur ordinateur.

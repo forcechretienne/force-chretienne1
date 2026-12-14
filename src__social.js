@@ -191,7 +191,7 @@ function Profile({ id }) {
   const cs = connState(conns.data, id);
   return html`<div class="overlay">
     <${OvHead} title=${fullName(m)} />
-    <div class="cover"></div>
+    <${Cover} p=${m} />
     <div style="padding:0 16px;margin-top:-46px;position:relative" class="col">
       <span style="border:4px solid #fff;border-radius:999px;align-self:flex-start"><${Avatar} p=${m} size=${92} /></span>
       <h2 style="font-size:23px">${fullName(m)}<${Verified} s=${18} /></h2>

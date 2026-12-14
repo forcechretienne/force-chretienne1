@@ -22,7 +22,7 @@ function MyProfile() {
   const age = me.naissance ? Math.floor((Date.now() - new Date(me.naissance).getTime()) / 31557600000) : null;
   return html`<div class="overlay">
     <${OvHead} title="Mon profil" />
-    <div class="cover"></div>
+    <${Cover} p=${me} edit />
     <div style="padding:0 16px;margin-top:-50px;position:relative" class="col">
       <label for="me-photo" style="position:relative;align-self:flex-start;cursor:pointer;border:4px solid #fff;border-radius:999px" aria-label="Changer ma photo">
         <${Avatar} p=${me} size=${96} />

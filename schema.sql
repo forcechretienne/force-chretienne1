@@ -1258,5 +1258,12 @@ create policy "fc cartes et cv prives" on storage.objects for select to authenti
 
 select 'cv du profil OK' as resultat;
 
+-- ---------------------------------------------------------------------
+-- 26. Photo de couverture du profil
+-- ---------------------------------------------------------------------
+alter table public.profiles add column if not exists cover_url text not null default '';
+
+select 'couverture OK' as resultat;
+
 -- Fin. Vérification : la requête suivante doit afficher les deux e-mails administrateurs.
 select email as administrateurs from public.admin_emails;

@@ -36,7 +36,7 @@ function DeskMe() {
   if (isAdmin()) links.push(["shield", "Espace administrateur", () => push("admin")]);
   return html`<div class="col" style="gap:14px">
     <div class="dk-card dk-mecard">
-      <div class="cover" style="height:72px"></div>
+      <${Cover} p=${me} h=${72} />
       <button class="col" style="align-items:center;gap:6px;border:0;background:none;padding:0 16px 16px;margin-top:-38px;position:relative;width:100%" onClick=${() => push("profile", { id: uid() })}>
         <span style="border:4px solid #fff;border-radius:999px;display:inline-flex"><${Avatar} p=${me} size=${76} /></span>
         <b style="font-size:16.5px;text-align:center">${fullName(me)}<${Verified} s=${15} /></b>

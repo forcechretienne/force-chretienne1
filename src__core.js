@@ -121,6 +121,25 @@ function DocUpload({ id, label, sub, file, onFile }) {
     <input id=${id} type="file" accept=${DOC_ACCEPT} onChange=${e => { const f = e.target.files[0]; if (!f) return; if (!docKind(f)) { toast("Choisissez un fichier Word, PDF ou une image."); return; } if (f.size > 6 * 1024 * 1024) { toast("Fichier trop lourd : 6 Mo maximum."); return; } onFile(f); }} />
   </label>`;
 }
+/* Photo de couverture du profil */
+function Cover({ p, edit, h }) {
+  const [busy, setBusy] = useState(false);
+  const url = p && p.cover_url;
+  const change = async e => {
+    const f = e.target.files[0]; if (!f) return; setBusy(true);
+    try { const b = await compress(f, 1400); const u = publicUrl("avatars", await uploadFile("avatars", b, "couverture")); await q(sb.from("profiles").update({ cover_url: u }).eq("id", uid())); await loadMe(); refresh(); toast("Photo de couverture mise à jour."); }
+    catch (x) { fail(x); }
+    setBusy(false); e.target.value = "";
+  };
+  const remove = () => openSheet("confirm", { title: "Retirer la photo de couverture ?", text: "Le fond doré par défaut sera remis.", ok: "Retirer", fn: async () => { await q(sb.from("profiles").update({ cover_url: "" }).eq("id", uid())); await loadMe(); toast("Photo de couverture retirée."); } });
+  return html`<div class=${"cover" + (url ? " has-img" : "")} style=${(h ? "height:" + h + "px;" : "") + (url ? "background-image:url('" + url.replace(/'/g, "%27") + "')" : "")}>
+    ${edit && html`<span class="cover-acts">
+      ${url && !busy && html`<button class="cover-btn" aria-label="Retirer la photo de couverture" onClick=${remove}><${Icon} n="trash" s=${15} c="#fff" /></button>`}
+      <label class="cover-btn" for="me-cover" aria-label="Changer la photo de couverture">${busy ? html`<span class="spin sm" style="border-color:#fff;border-top-color:transparent"></span>` : html`<${Icon} n="camera" s=${16} c="#fff" />`}<span>${url ? "Changer" : "Ajouter une couverture"}</span></label>
+      <input id="me-cover" type="file" accept="image/*" class="sr" onChange=${change} />
+    </span>`}
+  </div>`;
+}
 /* CV du profil : visible par tous les membres validés */
 async function openCvFile(path) { try { window.open(await signedUrl("cvs", path), "_blank", "noopener"); } catch (e) { fail(e); } }
 function CvButton({ p, cls }) { return p && p.cv_path ? html`<button class=${cls || "btn btn-line btn-sm grow"} onClick=${() => openCvFile(p.cv_path)}><${Icon} n="file" s=${17} />Voir le CV</button>` : null; }
