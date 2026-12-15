@@ -137,3 +137,10 @@ Couleurs : Force Chrétienne = blanc, gris anthracite #23262D, or brillant ; Joy
 
 ## Bannières Joyau en plein écran (section 29)
 - banners.layout (full / cadre) et banners.focus (left / center / right). Plein écran : la photo couvre la bannière, dégradé de la couleur choisie côté texte. Réglables dans Espace administrateur → Bannières.
+
+## Domaines (décembre 2026)
+- www.forcechretienne.com → Force Chrétienne ; www.joyau-ci.com → Joyau (servi à la racine « / »). Les domaines nus redirigent vers www (Vercel). DNS chez OVH : @ A 216.198.79.1, www CNAME vers Vercel.
+- vercel.json utilise « routes » : sur l'hôte joyau-ci.com, « / » sert joyau.html. /joyau reste valable partout (force-chretienne.vercel.app/joyau marche toujours).
+- src__core.js : JOYAU_HOST, FC_HOST, JOYAU_HOME, joyauLink() (liens de partage → https://www.joyau-ci.com/?p=… / ?s=…), goFC() renvoie vers www.forcechretienne.com depuis Joyau.
+- joyau.html choisit manifest-joyau-ci.webmanifest (scope « / ») sur joyau-ci.com. sw.js : isJ() considère tout l'hôte joyau-ci.com comme Joyau.
+- Supabase → Authentication → URL Configuration : ajouter les deux domaines dans Redirect URLs.

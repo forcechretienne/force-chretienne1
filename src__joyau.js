@@ -82,7 +82,7 @@ function SellerAuth({ mode }) {
     setBusy(true);
     try {
       if (m === "forgot" && !byMail) { const ok = await q(sb.rpc("ask_password_reset", { p_phone: id })); if (ok) setAsked(true); else setErr("Aucun compte sans e-mail n'est lié à ce numéro. Si vous vous êtes inscrit avec un e-mail, saisissez votre e-mail."); }
-      else if (m === "forgot") { await q(sb.auth.resetPasswordForEmail(id, { redirectTo: location.origin + (JOYAU_MODE ? "/joyau" : "/") })); setSent(true); }
+      else if (m === "forgot") { await q(sb.auth.resetPasswordForEmail(id, { redirectTo: location.origin + (JOYAU_MODE ? JOYAU_HOME : "/") })); setSent(true); }
       else if (m === "signup" && !id) {
         try { localStorage.setItem("fc-seller-draft", JSON.stringify({ prenoms: f.prenoms, nom: f.nom, whatsapp: f.whatsapp, tel: f.tel, ville: f.ville })); } catch (x) {}
         const r = await joyauAuth({ action: "signup", phone: f.whatsapp, password: f.pw });
@@ -91,7 +91,7 @@ function SellerAuth({ mode }) {
       }
       else if (m === "signup") {
         try { localStorage.setItem("fc-seller-draft", JSON.stringify({ prenoms: f.prenoms, nom: f.nom, whatsapp: f.whatsapp, tel: f.tel, ville: f.ville })); } catch (x) {}
-        const d = await q(sb.auth.signUp({ email: id, password: f.pw, options: { emailRedirectTo: location.origin + (JOYAU_MODE ? "/joyau" : "/") } }));
+        const d = await q(sb.auth.signUp({ email: id, password: f.pw, options: { emailRedirectTo: location.origin + (JOYAU_MODE ? JOYAU_HOME : "/") } }));
         if (d.user && d.user.identities && d.user.identities.length === 0) setErr("Un compte existe déjà avec cet e-mail. Connectez-vous.");
         else if (!d.session) setCheck(true);
         else { S.session = d.session; await saveProfile(d.user.id); toast("Compte vendeur créé !"); finish(); }
@@ -402,7 +402,7 @@ function Product({ id }) {
   const btn = act === "resa" ? "Demander une réservation sur WhatsApp" : act === "terrain" ? "Demander une visite ou les documents" : act === "visite" ? "Demander une visite sur WhatsApp" : act === "contact" ? "Contacter le vendeur sur WhatsApp" : "Commander sur WhatsApp";
   const go = () => { sb.rpc("product_click", { p_id: p.id }).then(() => {}, () => {}); openSheet("wa", { msg, num: waNumber(shop.whatsapp), seller: shop.name, title: act === "visite" ? "Votre demande de visite est prête" : act === "resa" ? "Votre demande de réservation est prête" : act === "terrain" ? "Votre demande est prête" : act === "contact" ? "Votre message est prêt" : "" }); };
   return html`<div class="overlay j-scope wide">
-    <${OvHead} title=${shop.name || "Joyau"} right=${html`<button class="icon-btn" style="background:var(--j-soft)" aria-label="Partager ce produit" onClick=${() => shareLink(p.name, p.name + " à " + priceLabel(p) + " sur Joyau", location.origin + "/joyau?p=" + p.id)}><${Icon} n="share" s=${19} c="#0B1B3F" /></button><button class="icon-btn" style="background:var(--j-soft)" aria-label=${fav ? "Retirer des favoris" : "Ajouter aux favoris"} onClick=${() => toggleFav(p.id)}><${Icon} n="heart" s=${20} c=${fav ? "#D62839" : "#0B1B3F"} fill=${fav ? "#D62839" : "none"} /></button>`} />
+    <${OvHead} title=${shop.name || "Joyau"} right=${html`<button class="icon-btn" style="background:var(--j-soft)" aria-label="Partager ce produit" onClick=${() => shareLink(p.name, p.name + " à " + priceLabel(p) + " sur Joyau", joyauLink("?p=" + p.id))}><${Icon} n="share" s=${19} c="#0B1B3F" /></button><button class="icon-btn" style="background:var(--j-soft)" aria-label=${fav ? "Retirer des favoris" : "Ajouter aux favoris"} onClick=${() => toggleFav(p.id)}><${Icon} n="heart" s=${20} c=${fav ? "#D62839" : "#0B1B3F"} fill=${fav ? "#D62839" : "none"} /></button>`} />
     <div class="prod-grid"><div class="prod-ph-wrap"><div class="prod-ph" style="aspect-ratio:1/1;max-height:420px;width:100%;background:var(--j-soft);overflow:hidden;position:relative"><img src=${pics[ph] || p.photo_url} alt=${p.name} style="width:100%;height:100%;object-fit:cover;display:block" />${st && st.out && html`<span class="out-tag">${st.txt}</span>`}</div>
       ${pics.length > 1 && html`<div class="sv-gal">${pics.map((u, i) => html`<button key=${i} class=${i === ph ? "on" : ""} aria-label=${"Photo " + (i + 1)} onClick=${() => setPh(i)}><img src=${u} alt="" /></button>`)}</div>`}</div>
     <div class="ov-body col" style="gap:16px">
@@ -426,7 +426,7 @@ function Product({ id }) {
         : html`<button class="btn btn-j btn-block" style="height:58px;font-size:16.5px;padding:0 12px" onClick=${go}><span style="display:inline-flex;flex:none"><${Icon} n="wa" s=${22} /></span>${btn}</button>`}
       ${telNumber(shop.tel) && html`<a class="btn btn-line btn-block" style="border-color:var(--j-line);color:#0B1B3F;height:50px" href=${"tel:+" + telNumber(shop.tel)}><${Icon} n="phone" s=${19} />Appeler ${shop.name}</a>`}
       <p class="center small" style="color:var(--j-muted);margin-top:-8px">${act === "resa" ? "Réservation, paiement et arrivée à confirmer directement avec l'établissement." : act === "terrain" ? "Visite, documents et paiement à voir directement avec le vendeur." : act === "visite" ? "Visite, paiement et papiers à voir directement avec le vendeur." : act === "contact" ? "Essai, paiement et papiers à voir directement avec le vendeur." : "Paiement et livraison à convenir directement avec le vendeur."}</p>
-      <button class="btn btn-line btn-block" style="border-color:var(--j-line);color:#1D4ED8" onClick=${() => shareLink(p.name, p.name + " à " + priceLabel(p) + " sur Joyau", location.origin + "/joyau?p=" + p.id)}><${Icon} n="share" s=${18} />Partager cette annonce</button>
+      <button class="btn btn-line btn-block" style="border-color:var(--j-line);color:#1D4ED8" onClick=${() => shareLink(p.name, p.name + " à " + priceLabel(p) + " sur Joyau", joyauLink("?p=" + p.id))}><${Icon} n="share" s=${18} />Partager cette annonce</button>
       ${others.length > 0 && html`<div><div class="section-title" style="margin-top:8px"><h2 style="font-size:18px">Du même vendeur</h2></div><div class="pgrid">${others.map(x => html`<${ProductCard} key=${x.id} p=${x} />`)}</div></div>`}
       ${p.owner !== uid() && html`<button class="link" style="align-self:center;color:#B91C1C;font-size:13.5px" onClick=${() => openSheet("report", { product_id: p.id, shop_id: p.shop_id, name: p.name })}><${Icon} n="flag" s=${15} c="#B91C1C" />Signaler cette annonce</button>`}
     </div></div>
@@ -447,7 +447,7 @@ function Seller({ id }) {
   const prods = useData("shop-products:" + id, () => q(sb.from("products").select(PROD_SEL).eq("shop_id", id).eq("status", "online").order("created_at", { ascending: false })));
   const s = shop.data || {};
   const list = prods.data || [];
-  return html`<div class="overlay j-scope wide"><${OvHead} title=${s.name || "Boutique"} right=${s.id && html`<button class="icon-btn" style="background:var(--j-soft)" aria-label="Partager la boutique" onClick=${() => shareLink(s.name, "La boutique " + s.name + " sur Joyau", location.origin + "/joyau?s=" + s.id)}><${Icon} n="share" s=${19} c="#0B1B3F" /></button>`} />
+  return html`<div class="overlay j-scope wide"><${OvHead} title=${s.name || "Boutique"} right=${s.id && html`<button class="icon-btn" style="background:var(--j-soft)" aria-label="Partager la boutique" onClick=${() => shareLink(s.name, "La boutique " + s.name + " sur Joyau", joyauLink("?s=" + s.id))}><${Icon} n="share" s=${19} c="#0B1B3F" /></button>`} />
     <div style="background:#1D4ED8;color:#fff;padding:22px 16px;position:relative;overflow:hidden" class="row">
       <span style="position:absolute;right:-50px;top:-70px;width:180px;height:180px;border-radius:999px;border:30px solid #2563EB"></span>
       <span class="logo-sq" style="position:relative;width:64px;height:64px;font-size:22px;background:#FFC93C;color:#0B1B3F">${initials(s.name)}</span>
@@ -504,7 +504,7 @@ function Shop({ kind }) {
       <div class="row" style="gap:8px"><div class="stat"><b>${list.filter(p => p.status === "online").length}</b><span>en ligne</span></div><div class="stat"><b>${views}</b><span>vues</span></div><div class="stat"><b>${clicks}</b><span>${T.clicks}</span></div></div>
       <button class="btn btn-j btn-block" onClick=${() => push("productForm", { shop: s })}><${Icon} n="plus" s=${19} w=${2.6} />${T.add}</button>
       <button class="btn btn-line btn-block" onClick=${() => push("seller", { id: s.id })}><${Icon} n="eye" s=${18} />${T.view}</button>
-      <button class="btn btn-line btn-block" onClick=${() => shareLink(s.name, (k === "services" ? "Mes services : " : k === "immobilier" ? "Mes biens immobiliers : " : "Découvrez ma boutique ") + s.name + " sur Joyau", location.origin + "/joyau?s=" + s.id)}><${Icon} n="share" s=${18} />${T.share}</button>
+      <button class="btn btn-line btn-block" onClick=${() => shareLink(s.name, (k === "services" ? "Mes services : " : k === "immobilier" ? "Mes biens immobiliers : " : "Découvrez ma boutique ") + s.name + " sur Joyau", joyauLink("?s=" + s.id))}><${Icon} n="share" s=${18} />${T.share}</button>
       <div class="section-title" style="margin:6px 0 0"><h2 style="font-size:18px">${k === "services" ? "Mes services" : k === "immobilier" ? "Mes biens" : "Mes annonces"}</h2></div>
       ${list.map(p => html`<div key=${p.id} class="card row" style="border-color:var(--j-line);align-items:flex-start">
         <span style="width:68px;height:68px;border-radius:14px;background:var(--j-soft);flex:none;overflow:hidden;display:flex">${p.photo_url ? html`<img src=${p.photo_url} alt="" style="width:100%;height:100%;object-fit:cover" loading="lazy" />` : html`<${ServiceVisual} p=${p} />`}</span>
@@ -700,7 +700,7 @@ function ServiceView({ p }) {
     openSheet("wa", { msg: lines.join("\n"), num: waNumber(shop.whatsapp), seller: shop.name, title: "Votre demande de devis est prête" });
   };
   return html`<div class="overlay j-scope wide">
-    <${OvHead} title=${shop.name || "Joyau"} right=${html`<button class="icon-btn" style="background:var(--j-soft)" aria-label="Partager ce service" onClick=${() => shareLink(p.name, p.name + " sur Joyau", location.origin + "/joyau?p=" + p.id)}><${Icon} n="share" s=${19} c="#0B1B3F" /></button><button class="icon-btn" style="background:var(--j-soft)" aria-label=${fav ? "Retirer des favoris" : "Ajouter aux favoris"} onClick=${() => toggleFav(p.id)}><${Icon} n="heart" s=${20} c=${fav ? "#D62839" : "#0B1B3F"} fill=${fav ? "#D62839" : "none"} /></button>`} />
+    <${OvHead} title=${shop.name || "Joyau"} right=${html`<button class="icon-btn" style="background:var(--j-soft)" aria-label="Partager ce service" onClick=${() => shareLink(p.name, p.name + " sur Joyau", joyauLink("?p=" + p.id))}><${Icon} n="share" s=${19} c="#0B1B3F" /></button><button class="icon-btn" style="background:var(--j-soft)" aria-label=${fav ? "Retirer des favoris" : "Ajouter aux favoris"} onClick=${() => toggleFav(p.id)}><${Icon} n="heart" s=${20} c=${fav ? "#D62839" : "#0B1B3F"} fill=${fav ? "#D62839" : "none"} /></button>`} />
     <div class="prod-grid"><div class="prod-ph-wrap"><div class="prod-ph" style="aspect-ratio:4/3;max-height:420px;width:100%;background:var(--j-soft);overflow:hidden;position:relative">${pics.length ? html`<img src=${pics[ph] || p.photo_url} alt=${p.name} style="width:100%;height:100%;object-fit:cover;display:block" />` : html`<${ServiceVisual} p=${p} big />`}</div>
       ${pics.length > 1 && html`<div class="sv-gal">${pics.map((u, i) => html`<button key=${i} class=${i === ph ? "on" : ""} aria-label=${"Photo " + (i + 1)} onClick=${() => setPh(i)}><img src=${u} alt="" /></button>`)}</div>`}</div>
     <div class="ov-body col" style="gap:16px">
@@ -718,7 +718,7 @@ function ServiceView({ p }) {
         ${telNumber(shop.tel) && html`<a class="btn btn-line btn-block" style="border-color:var(--j-line);color:#0B1B3F;height:50px" href=${"tel:+" + telNumber(shop.tel)}><${Icon} n="phone" s=${19} />Appeler ${shop.name}</a>`}
         <span class="center small" style="color:var(--j-muted)">Votre demande arrive directement sur le WhatsApp de ${shop.name}.</span>
       </div>
-      <button class="btn btn-line btn-block" style="border-color:var(--j-line);color:#1D4ED8" onClick=${() => shareLink(p.name, p.name + " sur Joyau", location.origin + "/joyau?p=" + p.id)}><${Icon} n="share" s=${18} />Partager ce service</button>
+      <button class="btn btn-line btn-block" style="border-color:var(--j-line);color:#1D4ED8" onClick=${() => shareLink(p.name, p.name + " sur Joyau", joyauLink("?p=" + p.id))}><${Icon} n="share" s=${18} />Partager ce service</button>
       ${others.length > 0 && html`<div><div class="section-title" style="margin-top:8px"><h2 style="font-size:18px">Autres services de ce prestataire</h2></div><div class="pgrid">${others.map(x => html`<${ProductCard} key=${x.id} p=${x} />`)}</div></div>`}
       ${p.owner !== uid() && html`<button class="link" style="align-self:center;color:#B91C1C;font-size:13.5px" onClick=${() => openSheet("report", { product_id: p.id, shop_id: p.shop_id, name: p.name })}><${Icon} n="flag" s=${15} c="#B91C1C" />Signaler ce service</button>`}
     </div></div>

@@ -6,7 +6,8 @@
 <title>Joyau — Ici, on vend tout</title>
 <meta name="description" content="Joyau, ici on vend tout : achetez auprès de vendeurs de confiance et commandez sur WhatsApp.">
 <meta name="theme-color" content="#FFC93C">
-<link rel="manifest" href="/manifest-joyau.webmanifest">
+<link rel="manifest" id="jmf" href="/manifest-joyau.webmanifest">
+<script>if (/(^|\.)joyau-ci\.com$/.test(location.hostname)) document.getElementById("jmf").href = "/manifest-joyau-ci.webmanifest";</script>
 <link rel="icon" type="image/png" sizes="192x192" href="/joyau-192.png">
 <link rel="apple-touch-icon" href="/joyau-apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">

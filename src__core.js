@@ -16,7 +16,13 @@ const PROFILE_COLS = "id,nom,prenoms,profession,secteur,entreprise,photo_url,egl
 const JOYAU_MODE = window.FC_MODE === "joyau";
 /* Dans l'application Joyau seule, aucune mention de Force Chrétienne */
 const SUPPORT = JOYAU_MODE ? "le service client Joyau" : "Force Chrétienne";
-function goFC(start) { location.href = "/" + (start ? "?start=" + start : ""); }
+/* Domaines : Joyau sur www.joyau-ci.com (racine), FC sur www.forcechretienne.com */
+const JOYAU_HOST = /(^|\.)joyau-ci\.com$/.test(location.hostname);
+const FC_HOST = /(^|\.)forcechretienne\.com$/.test(location.hostname);
+const JOYAU_URL = FC_HOST || JOYAU_HOST ? "https://www.joyau-ci.com/" : location.origin + "/joyau";
+const JOYAU_HOME = JOYAU_HOST ? "/" : "/joyau";
+function joyauLink(q) { return JOYAU_URL + q; }
+function goFC(start) { location.href = (JOYAU_HOST ? "https://www.forcechretienne.com/" : "/") + (start ? "?start=" + start : ""); }
 async function shareLink(title, text, url) {
   try { if (navigator.share) { await navigator.share({ title, text, url }); return; } } catch (e) { if (e && e.name === "AbortError") return; }
   try { await navigator.clipboard.writeText(url); toast("Lien copié : collez-le dans WhatsApp ou vos réseaux."); }
