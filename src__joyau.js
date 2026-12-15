@@ -187,7 +187,7 @@ function Slider({ slides, sponso }) {
   const dragging = dx !== 0;
   return html`<div class="slider" style="touch-action:pan-y;user-select:none;-webkit-user-select:none" onPointerDown=${down} onPointerMove=${move} onPointerUp=${up} onPointerCancel=${up} onPointerLeave=${e => { if (drag.current && e.pointerType === "mouse") up(); }} onClickCapture=${e => { if (moved.current) { e.preventDefault(); e.stopPropagation(); moved.current = false; } }} onDragStart=${e => e.preventDefault()}>
     <div class="track" style=${"transform:translateX(calc(-" + i * 100 + "% + " + dx + "px))" + (dragging ? ";transition:none" : "")}>
-      ${slides.map((x, k) => html`<div key=${k} class=${"slide" + (x.full ? " full" : "")} style=${"background:" + x.bg + ";color:" + x.fg + (x.full ? ";--g1:" + x.bg + "A6;--g2:" + x.bg + "4D;--g3:" + x.bg + "00" : "")} aria-hidden=${k !== i}>
+      ${slides.map((x, k) => html`<div key=${k} class=${"slide" + (x.full ? " full" : "")} style=${"background:" + x.bg + ";color:" + x.fg + (x.full ? ";--g1:" + x.bg + "73;--g2:" + x.bg + "26;--g3:" + x.bg + "00" : "")} aria-hidden=${k !== i}>
         ${x.full ? html`<img class="bg" src=${x.src} alt="" style=${"object-position:" + x.pos} /><span class="shade"></span>` : html`<span class="deco1" style=${"background:" + x.d1}></span><span class="deco2" style=${"border:2px solid " + x.d2}></span>`}
         <div class="txt"><span class="tag" style=${"background:" + x.tagBg + ";color:" + x.tagFg}>${x.tag}</span><h3>${x.title}</h3><span style=${"font-size:13px;line-height:1.4;color:" + x.sub}>${x.text}</span>
           ${x.go && html`<button class="go" tabindex=${k === i ? 0 : -1} style=${"background:" + x.goBg + ";color:" + x.goFg} onClick=${() => runAct(x.act)}>${x.go} →</button>`}</div>

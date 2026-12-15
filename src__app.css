@@ -172,7 +172,8 @@ textarea.input { height: auto; min-height: 110px; padding: 12px 14px; resize: ve
 .slide.full { min-height: 250px; }
 .slide.full .bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .slide.full .shade { position: absolute; inset: 0; background: linear-gradient(90deg, var(--g1) 0%, var(--g2) 45%, var(--g3) 80%); }
-.slide.full h3, .slide.full .txt > span:not(.tag) { text-shadow: 0 1px 10px rgba(0,0,0,0.45); }
+.slide.full h3, .slide.full .txt > span:not(.tag) { text-shadow: 0 1px 2px rgba(0,0,0,0.55), 0 2px 14px rgba(0,0,0,0.6); }
+.slide.full .txt > span:not(.tag) { font-weight: 600; }
 .slide.full .txt { max-width: 78%; }
 .dots { position: absolute; left: 18px; bottom: 14px; display: flex; gap: 6px; z-index: 2; }
 .dots button { height: 7px; width: 7px; border-radius: 9px; border: 0; padding: 0; transition: width .25s ease; }
