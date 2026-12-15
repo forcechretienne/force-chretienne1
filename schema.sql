@@ -1345,5 +1345,19 @@ create policy "fc cartes et cv prives" on storage.objects for select to authenti
 
 select 'cv des profils retire' as resultat;
 
+-- ---------------------------------------------------------------------
+-- 29. Bannières Joyau : image en plein écran (ou encadrée) et partie de la photo à garder visible
+-- ---------------------------------------------------------------------
+alter table public.banners add column if not exists layout text not null default 'full';
+alter table public.banners add column if not exists focus text not null default 'center';
+do $$ begin
+  alter table public.banners add constraint banners_layout_chk check (layout in ('full','cadre'));
+exception when duplicate_object then null; end $$;
+do $$ begin
+  alter table public.banners add constraint banners_focus_chk check (focus in ('left','center','right'));
+exception when duplicate_object then null; end $$;
+
+select 'bannieres plein ecran OK' as resultat;
+
 -- Fin. Vérification : la requête suivante doit afficher les deux e-mails administrateurs.
 select email as administrateurs from public.admin_emails;

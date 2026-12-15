@@ -1722,11 +1722,11 @@ function Slider({ slides, sponso }) {
   const dragging = dx !== 0;
   return html`<div class="slider" style="touch-action:pan-y;user-select:none;-webkit-user-select:none" onPointerDown=${down} onPointerMove=${move} onPointerUp=${up} onPointerCancel=${up} onPointerLeave=${e => { if (drag.current && e.pointerType === "mouse") up(); }} onClickCapture=${e => { if (moved.current) { e.preventDefault(); e.stopPropagation(); moved.current = false; } }} onDragStart=${e => e.preventDefault()}>
     <div class="track" style=${"transform:translateX(calc(-" + i * 100 + "% + " + dx + "px))" + (dragging ? ";transition:none" : "")}>
-      ${slides.map((x, k) => html`<div key=${k} class="slide" style=${"background:" + x.bg + ";color:" + x.fg} aria-hidden=${k !== i}>
-        <span class="deco1" style=${"background:" + x.d1}></span><span class="deco2" style=${"border:2px solid " + x.d2}></span>
+      ${slides.map((x, k) => html`<div key=${k} class=${"slide" + (x.full ? " full" : "")} style=${"background:" + x.bg + ";color:" + x.fg + (x.full ? ";--g1:" + x.bg + "F2;--g2:" + x.bg + "B3;--g3:" + x.bg + "00" : "")} aria-hidden=${k !== i}>
+        ${x.full ? html`<img class="bg" src=${x.src} alt="" style=${"object-position:" + x.pos} /><span class="shade"></span>` : html`<span class="deco1" style=${"background:" + x.d1}></span><span class="deco2" style=${"border:2px solid " + x.d2}></span>`}
         <div class="txt"><span class="tag" style=${"background:" + x.tagBg + ";color:" + x.tagFg}>${x.tag}</span><h3>${x.title}</h3><span style=${"font-size:13px;line-height:1.4;color:" + x.sub}>${x.text}</span>
           ${x.go && html`<button class="go" tabindex=${k === i ? 0 : -1} style=${"background:" + x.goBg + ";color:" + x.goFg} onClick=${() => runAct(x.act)}>${x.go} →</button>`}</div>
-        <div class="art"><span class="tile" style=${"transform:rotate(" + (k % 2 ? 5 : -6) + "deg)"}><img src=${x.src || IMG[x.img]} alt="" /></span></div>
+        ${!x.full && html`<div class="art"><span class="tile" style=${"transform:rotate(" + (k % 2 ? 5 : -6) + "deg)"}><img src=${x.src || IMG[x.img]} alt="" /></span></div>`}
       </div>`)}
     </div>
     ${sponso && html`<span class="sponso">SPONSORISÉ</span>`}
@@ -1757,7 +1757,7 @@ const THEMES = {
 const fetchBanners = () => q(sb.from("banners").select("*").order("position").order("created_at"));
 function bannerSlide(b) {
   const act = b.action_type === "product" ? { product: b.action_value } : b.action_type === "shop" ? { shop: true } : b.action_type === "cat" ? { cat: b.action_value || "Tout" } : {};
-  return Object.assign({}, THEMES[b.theme] || THEMES.nuit, { tag: b.tag, title: b.title, text: b.text, src: b.image_url, img: "sac", go: b.action_type === "none" ? "" : (b.btn_label || "Voir"), act });
+  return Object.assign({}, THEMES[b.theme] || THEMES.nuit, { tag: b.tag, title: b.title, text: b.text, src: b.image_url, img: "sac", go: b.action_type === "none" ? "" : (b.btn_label || "Voir"), act, full: b.layout !== "cadre" && !!b.image_url, pos: b.focus || "center" });
 }
 function liveBanners(rows, slot) { const today = new Date().toISOString().slice(0, 10); return (rows || []).filter(b => b.slot === slot && b.active && (!b.ends_at || b.ends_at >= today)); }
 function HomeBanner({ slot, fallback, sponso }) {
@@ -2818,7 +2818,7 @@ function AdminBanners({ slot, label, where }) {
 }
 function BannerForm({ slot, edit }) {
   const e0 = edit || {};
-  const [f, setF] = useState({ tag: e0.tag || "", title: e0.title || "", text: e0.text || "", theme: e0.theme || "nuit", btn_label: e0.btn_label || "Voir", action_type: e0.action_type || "cat", action_value: e0.action_value || "Tout", ends_at: e0.ends_at || "" });
+  const [f, setF] = useState({ layout: e0.layout || "full", focus: e0.focus || "center", tag: e0.tag || "", title: e0.title || "", text: e0.text || "", theme: e0.theme || "nuit", btn_label: e0.btn_label || "Voir", action_type: e0.action_type || "cat", action_value: e0.action_value || "Tout", ends_at: e0.ends_at || "" });
   const [img, setImg] = useState(null); const [prev, setPrev] = useState(e0.image_url || "");
   const [pq, setPq] = useState(""); const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
   const prods = useData("admin-feat-products", () => q(sb.from("products").select("id,name,price,photo_url,kind,price_mode,cat,specs,stock,status,views,clicks,shops(name,city)").eq("status", "online").order("created_at", { ascending: false }).limit(500)));
@@ -2832,7 +2832,7 @@ function BannerForm({ slot, edit }) {
     setBusy(true);
     try {
       const image_url = img ? publicUrl("products", await uploadFile("products", img, "banniere")) : e0.image_url;
-      const row = { slot, tag: f.tag.trim().toUpperCase(), title: f.title.trim(), text: f.text.trim(), theme: f.theme, btn_label: f.btn_label.trim() || "Voir", action_type: f.action_type, action_value: f.action_type === "cat" || f.action_type === "product" ? f.action_value : "", ends_at: f.ends_at || null, image_url };
+      const row = { slot, layout: f.layout, focus: f.focus, tag: f.tag.trim().toUpperCase(), title: f.title.trim(), text: f.text.trim(), theme: f.theme, btn_label: f.btn_label.trim() || "Voir", action_type: f.action_type, action_value: f.action_type === "cat" || f.action_type === "product" ? f.action_value : "", ends_at: f.ends_at || null, image_url };
       if (edit) await q(sb.from("banners").update(row).eq("id", edit.id));
       else await q(sb.from("banners").insert(Object.assign({ position: ((CACHE.banners || []).filter(b => b.slot === slot).length) }, row)));
       back(); refresh(); toast(edit ? "Diapositive modifiée." : "Diapositive ajoutée à la bannière.");
@@ -2844,7 +2844,9 @@ function BannerForm({ slot, edit }) {
     <div class="ov-body col" style="gap:14px">
       <span class="small bold">Aperçu</span>
       <${Slider} key=${JSON.stringify(f) + prev} slides=${[preview]} />
-      <${Field} label="Image" req><${Upload} id="bn-img" icon="photo" label="Choisir une image" sub="Photo du produit ou de la thématique" preview=${prev} max=${1200} onFile=${(b, u) => { setImg(b); setPrev(u); }} /><//>
+      <${Field} label="Image" req hint="Utilisez une photo horizontale (paysage), idéalement 1600 × 700 pixels, avec le sujet bien visible."><${Upload} id="bn-img" icon="photo" label="Choisir une image" sub="Photo du produit ou de la thématique" preview=${prev} max=${1800} onFile=${(b, u) => { setImg(b); setPrev(u); }} /><//>
+      <${Field} label="Affichage de l'image"><div class="seg">${[["full", "Plein écran"], ["cadre", "Encadrée"]].map(([k, l]) => html`<button type="button" key=${k} class=${f.layout === k ? "on" : ""} onClick=${() => setF(Object.assign({}, f, { layout: k }))}>${l}</button>`)}</div><//>
+      ${f.layout === "full" && html`<${Field} label="Partie de la photo à garder visible" hint="Sur téléphone, la bannière est plus étroite : la photo est recadrée autour de cette partie."><div class="seg">${[["left", "Gauche"], ["center", "Centre"], ["right", "Droite"]].map(([k, l]) => html`<button type="button" key=${k} class=${f.focus === k ? "on" : ""} onClick=${() => setF(Object.assign({}, f, { focus: k }))}>${l}</button>`)}</div><//>`}
       <${Field} label="Étiquette" hint="Petit mot en haut, ex. NOUVEAU, PROMO, MODE."><input id="bn-tag" class="input" value=${f.tag} onInput=${set("tag")} placeholder="NOUVEAU" /><//>
       <${Field} label="Titre" req><input id="bn-title" class="input" value=${f.title} onInput=${set("title")} placeholder="Ex. Le goût du pays, commandé en un message." /><//>
       <${Field} label="Texte"><input id="bn-text" class="input" value=${f.text} onInput=${set("text")} placeholder="Ex. Attiéké, bissap, gâteaux maison" /><//>

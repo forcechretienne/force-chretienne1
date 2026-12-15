@@ -1,6 +1,6 @@
 // Service worker : l'application s'ouvre vite et reste utilisable avec une connexion faible.
-const CACHE = "fc-202612142348";
-const SHELL = ["/", "/index.html", "/joyau.html", "/manifest-joyau.webmanifest", "/joyau-192.png", "/app.css?v=202612142348", "/app.js?v=202612142348", "/config.js?v=202612142348", "/preact.umd.js", "/hooks.umd.js", "/htm.umd.js", "/supabase.js", "/manifest.webmanifest", "/icon-192.png"];
+const CACHE = "fc-202612150000";
+const SHELL = ["/", "/index.html", "/joyau.html", "/manifest-joyau.webmanifest", "/joyau-192.png", "/app.css?v=202612150000", "/app.js?v=202612150000", "/config.js?v=202612150000", "/preact.umd.js", "/hooks.umd.js", "/htm.umd.js", "/supabase.js", "/manifest.webmanifest", "/icon-192.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener("fetch", e => {

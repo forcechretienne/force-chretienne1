@@ -134,3 +134,6 @@ Couleurs : Force Chrétienne = blanc, gris anthracite #23262D, or brillant ; Joy
 
 ## CV retiré du profil (section 28)
 - Plus de rubrique « Mon CV » ni de « Voir le CV » sur les profils : le CV (Word, PDF ou image) est chargé à chaque candidature et à chaque annonce de candidat. Les CV de profil existants ont été détachés ; les candidatures déjà envoyées gardent leur CV.
+
+## Bannières Joyau en plein écran (section 29)
+- banners.layout (full / cadre) et banners.focus (left / center / right). Plein écran : la photo couvre la bannière, dégradé de la couleur choisie côté texte. Réglables dans Espace administrateur → Bannières.

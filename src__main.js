@@ -205,7 +205,7 @@ function AdminBanners({ slot, label, where }) {
 }
 function BannerForm({ slot, edit }) {
   const e0 = edit || {};
-  const [f, setF] = useState({ tag: e0.tag || "", title: e0.title || "", text: e0.text || "", theme: e0.theme || "nuit", btn_label: e0.btn_label || "Voir", action_type: e0.action_type || "cat", action_value: e0.action_value || "Tout", ends_at: e0.ends_at || "" });
+  const [f, setF] = useState({ layout: e0.layout || "full", focus: e0.focus || "center", tag: e0.tag || "", title: e0.title || "", text: e0.text || "", theme: e0.theme || "nuit", btn_label: e0.btn_label || "Voir", action_type: e0.action_type || "cat", action_value: e0.action_value || "Tout", ends_at: e0.ends_at || "" });
   const [img, setImg] = useState(null); const [prev, setPrev] = useState(e0.image_url || "");
   const [pq, setPq] = useState(""); const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
   const prods = useData("admin-feat-products", () => q(sb.from("products").select("id,name,price,photo_url,kind,price_mode,cat,specs,stock,status,views,clicks,shops(name,city)").eq("status", "online").order("created_at", { ascending: false }).limit(500)));
@@ -219,7 +219,7 @@ function BannerForm({ slot, edit }) {
     setBusy(true);
     try {
       const image_url = img ? publicUrl("products", await uploadFile("products", img, "banniere")) : e0.image_url;
-      const row = { slot, tag: f.tag.trim().toUpperCase(), title: f.title.trim(), text: f.text.trim(), theme: f.theme, btn_label: f.btn_label.trim() || "Voir", action_type: f.action_type, action_value: f.action_type === "cat" || f.action_type === "product" ? f.action_value : "", ends_at: f.ends_at || null, image_url };
+      const row = { slot, layout: f.layout, focus: f.focus, tag: f.tag.trim().toUpperCase(), title: f.title.trim(), text: f.text.trim(), theme: f.theme, btn_label: f.btn_label.trim() || "Voir", action_type: f.action_type, action_value: f.action_type === "cat" || f.action_type === "product" ? f.action_value : "", ends_at: f.ends_at || null, image_url };
       if (edit) await q(sb.from("banners").update(row).eq("id", edit.id));
       else await q(sb.from("banners").insert(Object.assign({ position: ((CACHE.banners || []).filter(b => b.slot === slot).length) }, row)));
       back(); refresh(); toast(edit ? "Diapositive modifiée." : "Diapositive ajoutée à la bannière.");
@@ -231,7 +231,9 @@ function BannerForm({ slot, edit }) {
     <div class="ov-body col" style="gap:14px">
       <span class="small bold">Aperçu</span>
       <${Slider} key=${JSON.stringify(f) + prev} slides=${[preview]} />
-      <${Field} label="Image" req><${Upload} id="bn-img" icon="photo" label="Choisir une image" sub="Photo du produit ou de la thématique" preview=${prev} max=${1200} onFile=${(b, u) => { setImg(b); setPrev(u); }} /><//>
+      <${Field} label="Image" req hint="Utilisez une photo horizontale (paysage), idéalement 1600 × 700 pixels, avec le sujet bien visible."><${Upload} id="bn-img" icon="photo" label="Choisir une image" sub="Photo du produit ou de la thématique" preview=${prev} max=${1800} onFile=${(b, u) => { setImg(b); setPrev(u); }} /><//>
+      <${Field} label="Affichage de l'image"><div class="seg">${[["full", "Plein écran"], ["cadre", "Encadrée"]].map(([k, l]) => html`<button type="button" key=${k} class=${f.layout === k ? "on" : ""} onClick=${() => setF(Object.assign({}, f, { layout: k }))}>${l}</button>`)}</div><//>
+      ${f.layout === "full" && html`<${Field} label="Partie de la photo à garder visible" hint="Sur téléphone, la bannière est plus étroite : la photo est recadrée autour de cette partie."><div class="seg">${[["left", "Gauche"], ["center", "Centre"], ["right", "Droite"]].map(([k, l]) => html`<button type="button" key=${k} class=${f.focus === k ? "on" : ""} onClick=${() => setF(Object.assign({}, f, { focus: k }))}>${l}</button>`)}</div><//>`}
       <${Field} label="Étiquette" hint="Petit mot en haut, ex. NOUVEAU, PROMO, MODE."><input id="bn-tag" class="input" value=${f.tag} onInput=${set("tag")} placeholder="NOUVEAU" /><//>
       <${Field} label="Titre" req><input id="bn-title" class="input" value=${f.title} onInput=${set("title")} placeholder="Ex. Le goût du pays, commandé en un message." /><//>
       <${Field} label="Texte"><input id="bn-text" class="input" value=${f.text} onInput=${set("text")} placeholder="Ex. Attiéké, bissap, gâteaux maison" /><//>
