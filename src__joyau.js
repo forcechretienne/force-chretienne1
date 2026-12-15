@@ -326,11 +326,8 @@ function JoyauTab() {
         <${HomeBanner} slot="hero" fallback=${HERO} />
         ${!S.session && !JOYAU_MODE && html`<div class="row" style="margin-top:12px;padding:12px 14px;border-radius:16px;background:#FFF7DD"><${Shield} s=${30} /><span class="grow small" style="line-height:1.45"><b>Vous êtes membre d'une église ?</b> Rejoignez Force Chrétienne pour réseauter et obtenir le badge Membre vérifié.</span><button class="btn btn-sm" style="background:#0B1B3F;color:#fff" onClick=${() => { if (JOYAU_MODE) { goFC("signup"); return; } S.guest = false; UI.start = "signup"; rerender(); }}>Rejoindre</button></div>`}
         <div class="section-title"><h2>Explorer les univers</h2></div>
-        <div class="bento">
-          <button style="background:#D62839;color:#fff" onClick=${() => setCat("Gastronomie")}><strong>Gastronomie</strong><span class="s">Plats, jus, pâtisseries</span><img src=${IMG.attieke} alt="" /></button>
-          <button style="background:#0B1B3F;color:#fff" onClick=${() => setCat("Immobilier")}><strong>Immobilier</strong><span class="s">Maisons, hôtels, résidences et terrains</span><img src=${IMG.hotel} alt="" /></button>
-          <button style="background:#FFC93C;color:#0B1B3F" onClick=${() => setCat("Services")}><strong>Prestations de services</strong><span class="s">Menuiserie, plomberie, faniko…</span><img src=${IMG.outils} alt="" /></button>
-          <button style="background:#EAF1FF;color:#0B1B3F" onClick=${() => setCat("Mode")}><strong>Mode</strong><span class="s">Wax, sacs, baskets</span><img src=${IMG.robe} alt="" /></button>
+        <div class="bento bento-full">
+          ${[["Gastronomie", "Gastronomie", "Plats, jus, pâtisseries", "#D62839", IMG.attieke], ["Immobilier", "Immobilier", "Maisons, hôtels, résidences et terrains", "#0B1B3F", IMG.hotel], ["Services", "Prestations de services", "Menuiserie, plomberie, faniko…", "#B7791F", IMG.outils], ["Mode", "Mode", "Wax, sacs, baskets", "#1D4ED8", IMG.robe]].map(([k, t, sub, c, im]) => html`<button key=${k} style=${"background:" + c + ";color:#fff;--o1:" + c + "99;--o2:" + c + "00;--o3:" + c + "D9"} onClick=${() => setCat(k)}><img src=${im} alt="" /><strong>${t}</strong><span class="s">${sub}</span></button>`)}
         </div>
         <${FeatSlider} slot="top" title="Le top des ventes" />`}
       ${cat === "Immobilier" ? html`<${ImmoPane} items=${immos.filter(match)} loading=${prods.loading && !prods.data} />` : cat === "Mode" ? html`<${ModePane} items=${inCat} loading=${prods.loading && !prods.data} />` : cat === "Services" ? html`<${ServicesPane} servs=${servs.filter(match)} loading=${prods.loading && !prods.data} />` : html`
