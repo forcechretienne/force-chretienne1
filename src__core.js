@@ -132,23 +132,48 @@ function DocUpload({ id, label, sub, file, onFile }) {
     <input id=${id} type="file" accept=${DOC_ACCEPT} onChange=${e => { const f = e.target.files[0]; if (!f) return; if (!docKind(f)) { toast("Choisissez un fichier Word, PDF ou une image."); return; } if (f.size > 6 * 1024 * 1024) { toast("Fichier trop lourd : 6 Mo maximum."); return; } onFile(f); }} />
   </label>`;
 }
-/* Photo de couverture du profil */
+/* Photo de couverture du profil : cadrage réglable (position + zoom, enregistrés dans cover_pos « x y zoom ») */
+function coverPos(p) { const v = String((p && p.cover_pos) || "").split(" ").map(Number); return { x: isFinite(v[0]) && v.length > 1 ? v[0] : 50, y: isFinite(v[1]) ? v[1] : 50, z: v[2] >= 1 ? v[2] : 1 }; }
+function coverImgStyle(c) { return "object-position:" + c.x + "% " + c.y + "%;transform:scale(" + c.z + ");transform-origin:" + c.x + "% " + c.y + "%"; }
 function Cover({ p, edit, h }) {
   const [busy, setBusy] = useState(false);
+  const [adj, setAdj] = useState(null); const [saving, setSaving] = useState(false);
+  const box = useRef(null), drag = useRef(null), img = useRef(null);
   const url = p && p.cover_url;
+  const c = adj || coverPos(p);
   const change = async e => {
     const f = e.target.files[0]; if (!f) return; setBusy(true);
-    try { const b = await compress(f, 1400); const u = publicUrl("avatars", await uploadFile("avatars", b, "couverture")); await q(sb.from("profiles").update({ cover_url: u }).eq("id", uid())); await loadMe(); refresh(); toast("Photo de couverture mise à jour."); }
+    try { const b = await compress(f, 1800); const u = publicUrl("avatars", await uploadFile("avatars", b, "couverture")); await q(sb.from("profiles").update({ cover_url: u, cover_pos: "" }).eq("id", uid())); await loadMe(); refresh(); setAdj({ x: 50, y: 50, z: 1 }); toast("Photo ajoutée : faites-la glisser pour choisir la partie visible."); }
     catch (x) { fail(x); }
     setBusy(false); e.target.value = "";
   };
-  const remove = () => openSheet("confirm", { title: "Retirer la photo de couverture ?", text: "Le fond doré par défaut sera remis.", ok: "Retirer", fn: async () => { await q(sb.from("profiles").update({ cover_url: "" }).eq("id", uid())); await loadMe(); toast("Photo de couverture retirée."); } });
-  return html`<div class=${"cover" + (url ? " has-img" : "")} style=${(h ? "height:" + h + "px;" : "") + (url ? "background-image:url('" + url.replace(/'/g, "%27") + "')" : "")}>
-    ${edit && html`<span class="cover-acts">
+  const remove = () => openSheet("confirm", { title: "Retirer la photo de couverture ?", text: "Le fond doré par défaut sera remis.", ok: "Retirer", fn: async () => { await q(sb.from("profiles").update({ cover_url: "", cover_pos: "" }).eq("id", uid())); await loadMe(); toast("Photo de couverture retirée."); } });
+  const save = async () => { setSaving(true); try { await q(sb.from("profiles").update({ cover_pos: [c.x, c.y, c.z].map(n => Math.round(n * 100) / 100).join(" ") }).eq("id", uid())); await loadMe(); setAdj(null); refresh(); toast("Cadrage enregistré."); } catch (x) { fail(x); } setSaving(false); };
+  const down = e => { if (!adj) return; e.preventDefault(); drag.current = { px: e.clientX, py: e.clientY, x: c.x, y: c.y }; try { e.currentTarget.setPointerCapture(e.pointerId); } catch (x) {} };
+  const move = e => {
+    const d = drag.current; if (!adj || !d || !box.current) return;
+    const cw = box.current.clientWidth, ch = box.current.clientHeight, im = img.current;
+    const ar = im && im.naturalWidth ? im.naturalWidth / im.naturalHeight : 16 / 9;
+    const rw = Math.max(cw, ch * ar) * c.z, rh = Math.max(ch, cw / ar) * c.z;
+    const ox = rw - cw, oy = rh - ch, cl = v => Math.max(0, Math.min(100, v));
+    setAdj({ x: ox > 1 ? cl(d.x - (e.clientX - d.px) / ox * 100) : 50, y: oy > 1 ? cl(d.y - (e.clientY - d.py) / oy * 100) : 50, z: c.z });
+  };
+  const up = () => { drag.current = null; };
+  return html`<div ref=${box} class=${"cover" + (url ? " has-img" : "") + (adj ? " adjusting" : "")} style=${h ? "height:" + h + "px" : ""}
+      onPointerDown=${down} onPointerMove=${move} onPointerUp=${up} onPointerCancel=${up}>
+    ${url && html`<img ref=${img} class="cover-img" src=${url} alt="" draggable="false" style=${coverImgStyle(c)} />`}
+    ${adj && html`<span class="cover-hint"><${Icon} n="arrow" s=${14} c="#fff" />Faites glisser la photo</span>`}
+    ${edit && !adj && html`<span class="cover-acts">
       ${url && !busy && html`<button class="cover-btn" aria-label="Retirer la photo de couverture" onClick=${remove}><${Icon} n="trash" s=${15} c="#fff" /></button>`}
+      ${url && !busy && html`<button class="cover-btn" onClick=${() => setAdj(coverPos(p))}><${Icon} n="edit" s=${15} c="#fff" /><span>Ajuster</span></button>`}
       <label class="cover-btn" for="me-cover" aria-label="Changer la photo de couverture">${busy ? html`<span class="spin sm" style="border-color:#fff;border-top-color:transparent"></span>` : html`<${Icon} n="camera" s=${16} c="#fff" />`}<span>${url ? "Changer" : "Ajouter une couverture"}</span></label>
       <input id="me-cover" type="file" accept="image/*" class="sr" onChange=${change} />
     </span>`}
+    ${adj && html`<div class="cover-bar" onPointerDown=${e => e.stopPropagation()}>
+      <label class="cover-zoom"><${Icon} n="search" s=${15} c="#fff" /><input type="range" min="1" max="3" step="0.05" value=${c.z} aria-label="Zoom" onInput=${e => setAdj({ x: c.x, y: c.y, z: +e.target.value })} /></label>
+      <button class="cover-btn" onClick=${() => setAdj(null)}>Annuler</button>
+      <button class="cover-btn cover-ok" disabled=${saving} onClick=${save}>${saving ? "…" : "Enregistrer"}</button>
+    </div>`}
   </div>`;
 }
 /* CV du profil : visible par tous les membres validés */

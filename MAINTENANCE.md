@@ -157,3 +157,6 @@ Couleurs : Force Chrétienne = blanc, gris anthracite #23262D, or brillant ; Joy
 - Participation : bouton « Je participe » (places limitées vérifiées par trg_event_attend), l'organisateur est notifié et voit la liste. Changement de date/lieu ou annulation → notification aux participants.
 - Rappel la veille : pg_cron, tâche « fc-event-reminders » tous les jours à 18h (heure d'Abidjan = UTC), fonction public.event_reminders().
 - Publication ouverte à tous les membres validés, sans validation préalable ; l'administrateur peut supprimer un événement.
+
+## Photo de couverture ajustable (décembre 2026)
+- profiles.cover_pos = « x y zoom » (x, y en % pour object-position, zoom de 1 à 3). Composant Cover (src__core.js) : bouton « Ajuster », glisser la photo, curseur de zoom, Enregistrer / Annuler. Après l'ajout d'une nouvelle photo, le mode réglage s'ouvre tout seul.

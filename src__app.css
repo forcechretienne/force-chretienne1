@@ -252,7 +252,15 @@ textarea.input { height: auto; min-height: 110px; padding: 12px 14px; resize: ve
 .menu-row .ic { width: 38px; height: 38px; border-radius: 11px; background: var(--soft); display: flex; align-items: center; justify-content: center; flex: none; }
 .cover { height: 120px; background: var(--gold); position: relative; overflow: hidden; }
 .cover::after { content: ""; position: absolute; right: -60px; top: -80px; width: 240px; height: 240px; border-radius: 999px; border: 34px solid rgba(255,255,255,0.25); }
-.cover.has-img { height: 150px; background-size: cover; background-position: center; }
+.cover.has-img { height: 150px; background: var(--soft); }
+.cover-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; user-select: none; -webkit-user-drag: none; pointer-events: none; }
+.cover.adjusting { cursor: grab; touch-action: none; outline: 3px solid var(--gold-line); outline-offset: -3px; }
+.cover.adjusting:active { cursor: grabbing; }
+.cover-hint { position: absolute; bottom: 10px; right: 10px; z-index: 2; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; background: rgba(20,22,28,0.55); color: #fff; font-size: 12.5px; font-weight: 700; pointer-events: none; white-space: nowrap; }
+.cover-bar { position: absolute; left: 10px; right: 10px; top: 10px; z-index: 3; display: flex; align-items: center; gap: 8px; }
+.cover-zoom { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px; border-radius: 999px; background: rgba(20,22,28,0.55); backdrop-filter: blur(6px); }
+.cover-zoom input { flex: 1; min-width: 0; accent-color: #F6DC8A; }
+.cover-btn.cover-ok { background: var(--gold); color: var(--ink); }
 .cover.has-img::after { display: none; }
 .cover-acts { position: absolute; top: 10px; right: 10px; z-index: 2; display: flex; gap: 8px; }
 .cover-btn { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 999px; border: 0; background: rgba(20,22,28,0.55); color: #fff; font-size: 12.5px; font-weight: 700; cursor: pointer; backdrop-filter: blur(6px); }

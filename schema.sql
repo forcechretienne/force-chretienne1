@@ -1508,5 +1508,8 @@ create extension if not exists pg_cron;
 select cron.unschedule('fc-event-reminders') where exists (select 1 from cron.job where jobname = 'fc-event-reminders');
 select cron.schedule('fc-event-reminders', '0 18 * * *', 'select public.event_reminders()');
 
+-- 31. Cadrage de la photo de couverture (« x y zoom », positions en %)
+alter table public.profiles add column if not exists cover_pos text not null default '';
+
 -- Fin. Vérification : la requête suivante doit afficher les deux e-mails administrateurs.
 select email as administrateurs from public.admin_emails;
