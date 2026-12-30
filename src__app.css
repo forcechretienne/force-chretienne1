@@ -525,3 +525,16 @@ textarea.input { height: auto; min-height: 110px; padding: 12px 14px; resize: ve
   .j-foot-l:hover { color: #fff; }
   .j-foot-b { border-top: 1px solid rgba(255,255,255,0.12); padding: 16px 24px; text-align: center; font-size: 12.5px; color: #8FA2CC; }
 }
+
+/* ===== Événements (agenda) ===== */
+.ev-list { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+.ev-card { display: flex; align-items: flex-start; gap: 12px; padding: 12px; width: 100%; text-align: left; }
+.ev-date { flex: none; width: 52px; height: 58px; border-radius: 14px; background: var(--gold-soft); border: 1px solid var(--gold-line); display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; color: #5B4612; }
+.ev-date b { font-family: var(--f-head); font-size: 22px; color: var(--ink); }
+.ev-date span { font-size: 12px; font-weight: 700; margin-top: 4px; text-transform: uppercase; letter-spacing: .3px; }
+.ev-date.big { width: 60px; height: 66px; background: #fff; }
+.ev-date.big b { font-size: 26px; }
+.ev-thumb { flex: none; width: 76px; height: 76px; border-radius: 12px; object-fit: cover; background: var(--soft); }
+.ev-ic { flex: none; width: 36px; height: 36px; border-radius: 11px; background: #fff; display: flex; align-items: center; justify-content: center; }
+.ev-mini { display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 10px; padding: 10px 12px; border-radius: 16px; border: 1px solid var(--gold-line); background: var(--gold-soft); cursor: pointer; font: inherit; color: inherit; }
+@media (min-width: 1024px) { .ev-list { display: grid; grid-template-columns: 1fr 1fr; } }

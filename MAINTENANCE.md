@@ -144,3 +144,16 @@ Couleurs : Force Chrétienne = blanc, gris anthracite #23262D, or brillant ; Joy
 - src__core.js : JOYAU_HOST, FC_HOST, JOYAU_HOME, joyauLink() (liens de partage → https://www.joyau-ci.com/?p=… / ?s=…), goFC() renvoie vers www.forcechretienne.com depuis Joyau.
 - joyau.html choisit manifest-joyau-ci.webmanifest (scope « / ») sur joyau-ci.com. sw.js : isJ() considère tout l'hôte joyau-ci.com comme Joyau.
 - Supabase → Authentication → URL Configuration : ajouter les deux domaines dans Redirect URLs.
+
+## Joyau : pages partageables et Google (décembre 2026)
+- Liens de partage : https://www.joyau-ci.com/p/<nom>-<8 premiers caractères de l'id> (annonce) et /s/<nom>-<id8> (boutique). pLink()/sLink() dans src__core.js. Les anciens liens ?p= / ?s= marchent toujours.
+- api/joyau-page.js (fonction Vercel) : lit l'annonce dans Supabase (clé publique), renvoie joyau.html avec titre, description, photo (og:image), données Google (JSON-LD) et window.FC_OPEN ; openFromUrl() ouvre alors l'annonce et remet l'adresse sur « / ».
+- api/joyau-sitemap.js → /sitemap.xml ; robots-joyau.txt servi comme robots.txt sur www.joyau-ci.com.
+- Facultatif : déclarer www.joyau-ci.com dans Google Search Console (vérification par enregistrement TXT chez OVH) et y soumettre le sitemap pour accélérer l'indexation.
+
+## Force Chrétienne : agenda des événements (décembre 2026)
+- Tables events et event_attendees (schema.sql section 30). Opportunités → onglet « Événements » (À venir / Mes événements, filtres type et ville). Le bouton « Événement » de l'accueil ouvre EventForm.
+- Chaque événement crée une publication liée dans le fil (posts.event_id, triggers trg_event_after) ; modifier/supprimer se fait depuis l'événement.
+- Participation : bouton « Je participe » (places limitées vérifiées par trg_event_attend), l'organisateur est notifié et voit la liste. Changement de date/lieu ou annulation → notification aux participants.
+- Rappel la veille : pg_cron, tâche « fc-event-reminders » tous les jours à 18h (heure d'Abidjan = UTC), fonction public.event_reminders().
+- Publication ouverte à tous les membres validés, sans validation préalable ; l'administrateur peut supprimer un événement.

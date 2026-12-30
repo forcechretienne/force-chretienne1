@@ -22,6 +22,12 @@ async function boot() {
 }
 /* Ouvre le bon écran quand on touche une notification (?open=…) */
 function openFromUrl(search) {
+  const fo = window.FC_OPEN; window.FC_OPEN = null;
+  if (/^\/(p|s)\//.test(location.pathname)) {
+    try { history.replaceState(null, "", JOYAU_HOME); } catch (e) {}
+    if (fo && (fo.p || fo.s)) search = "?" + (fo.p ? "p=" + fo.p : "s=" + fo.s);
+    else setTimeout(() => toast("Cette annonce n'est plus disponible."), 600);
+  }
   const qs = new URLSearchParams(search || "");
   const pId = qs.get("p"), sId = qs.get("s"), start = qs.get("start");
   if (pId || sId || start) {
@@ -43,6 +49,8 @@ function openFromUrl(search) {
   else if (v === "network" || v === "home" || v === "opps" || v === "messages") go(v);
   else if (v.startsWith("chat:")) { UI.tab = "messages"; UI.stack = []; if (isDesk()) UI.dkChat = v.slice(5); else push("chat", { id: v.slice(5) }); }
   else if (v.startsWith("profile:")) { UI.stack = []; push("profile", { id: v.slice(8) }); }
+  else if (v.startsWith("event:")) { UI.stack = []; push("event", { id: v.slice(6) }); }
+  else if (v === "events") { UI.opp = "events"; go("opps"); }
   refresh();
 }
 let RT = null;

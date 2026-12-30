@@ -384,6 +384,8 @@ function OverlayView({ o }) {
     case "notifs": return html`<${Notifs} />`;
     case "jobForm": return html`<${JobForm} edit=${o.edit} />`;
     case "servForm": return html`<${ServForm} edit=${o.edit} />`;
+    case "event": return isMember() || isAdmin() ? html`<${EventView} id=${o.id} />` : null;
+    case "eventForm": return isMember() ? html`<${EventForm} edit=${o.edit} />` : null;
     case "dealForm": return html`<${DealForm} edit=${o.edit} cat=${o.cat} />`;
     case "seekerForm": return isMember() ? html`<${SeekerForm} edit=${o.edit} />` : null;
     case "applyForm": return isMember() ? html`<${ApplyForm} j=${o.j} />` : null;

@@ -22,6 +22,10 @@ const FC_HOST = /(^|\.)forcechretienne\.com$/.test(location.hostname);
 const JOYAU_URL = FC_HOST || JOYAU_HOST ? "https://www.joyau-ci.com/" : location.origin + "/joyau";
 const JOYAU_HOME = JOYAU_HOST ? "/" : "/joyau";
 function joyauLink(q) { return JOYAU_URL + q; }
+/* Liens de partage : une vraie page par annonce / boutique (aperçu WhatsApp + Google) */
+function jSlug(s) { return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60).replace(/-+$/g, ""); }
+function pLink(p) { return FC_HOST || JOYAU_HOST ? "https://www.joyau-ci.com/p/" + (jSlug(p.name) ? jSlug(p.name) + "-" : "") + String(p.id).slice(0, 8) : joyauLink("?p=" + p.id); }
+function sLink(s) { return FC_HOST || JOYAU_HOST ? "https://www.joyau-ci.com/s/" + (jSlug(s.name) ? jSlug(s.name) + "-" : "") + String(s.id).slice(0, 8) : joyauLink("?s=" + s.id); }
 function goFC(start) { location.href = (JOYAU_HOST ? "https://www.forcechretienne.com/" : "/") + (start ? "?start=" + start : ""); }
 async function shareLink(title, text, url) {
   try { if (navigator.share) { await navigator.share({ title, text, url }); return; } } catch (e) { if (e && e.name === "AbortError") return; }
@@ -55,6 +59,7 @@ function uid() { return S.session ? S.session.user.id : null; }
 /* Messages d'erreur compréhensibles */
 function errText(e) {
   const m = (e && (e.message || e.error_description || String(e))) || "";
+  if (/^FC: /.test(m)) return m.slice(4);
   if (/Invalid login credentials/i.test(m)) return "E-mail ou mot de passe incorrect.";
   if (/Email not confirmed/i.test(m)) return "Confirmez d'abord votre adresse e-mail grâce au lien reçu, puis reconnectez-vous.";
   if (/User already registered|already been registered/i.test(m)) return "Un compte existe déjà avec cet e-mail. Connectez-vous.";

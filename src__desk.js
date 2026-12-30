@@ -59,6 +59,7 @@ function DeskRail({ hide }) {
   const mem = useData("members", fetchMembers);
   const jobs = useData("dk-jobs", () => q(sb.from("jobs").select("*").eq("status", "online").order("created_at", { ascending: false }).limit(3)));
   const prods = useData("joyau-strip", () => q(sb.from("products").select("id,name,price,photo_url,kind,price_mode,cat").eq("status", "online").order("created_at", { ascending: false }).limit(8)));
+  const evs = useData("ev-rail", () => q(sb.from("events").select("id,title,kind,starts_at,ends_at,mode,place,city").gte("starts_at", new Date(Date.now() - 6 * 3600e3).toISOString()).order("starts_at").limit(3)));
   const sugg = (mem.data || []).filter(m => m.id !== uid() && connState(conns.data, m.id).st === "none").slice(0, 4);
   return html`<div class="col" style="gap:14px">
     ${hide !== "people" && sugg.length > 0 && html`<div class="dk-card"><div class="dk-h"><h3>Membres à découvrir</h3><button class="link" onClick=${() => { UI.net = "all"; go("network"); }}>Voir tout</button></div>
@@ -66,6 +67,8 @@ function DeskRail({ hide }) {
         <button style="border:0;background:none;padding:0" onClick=${() => push("profile", { id: m.id })}><${Avatar} p=${m} size=${44} /></button>
         <span class="grow col" style="gap:6px;min-width:0"><button style="border:0;background:none;padding:0;text-align:left" onClick=${() => push("profile", { id: m.id })}><b class="small">${fullName(m)}</b><${Verified} s=${13} /><br /><span class="tiny muted">${jobLine(m)}</span></button>
           <button class="btn btn-line btn-sm" style="height:32px;align-self:flex-start;font-size:13px" onClick=${() => connect(m.id)}><${Icon} n="plus" s=${15} w=${2.4} />Se connecter</button></span></div>`)}</div>`}
+    ${hide !== "events" && (evs.data || []).length > 0 && html`<div class="dk-card"><div class="dk-h"><h3>Prochains événements</h3><button class="link" onClick=${() => { UI.opp = "events"; go("opps"); }}>Agenda</button></div>
+      ${evs.data.map(x => html`<button key=${x.id} class="row" style="gap:10px;padding:8px 0;border:0;background:none;width:100%;text-align:left" onClick=${() => push("event", { id: x.id })}><${EvDate} d=${x.starts_at} /><span class="grow col" style="gap:2px;min-width:0"><b class="small" style="line-height:1.3">${x.title}</b><span class="tiny muted">${hm(x.starts_at)} · ${evPlace(x) || x.kind}</span></span></button>`)}</div>`}
     ${hide !== "jobs" && (jobs.data || []).length > 0 && html`<div class="dk-card"><div class="dk-h"><h3>Offres d'emploi</h3><button class="link" onClick=${() => { UI.opp = "jobs"; go("opps"); }}>Toutes</button></div>
       ${jobs.data.map(j => html`<button key=${j.id} class="dk-job" onClick=${() => openSheet("job", { j })}><span class="logo-sq" style="width:40px;height:40px;background:var(--ink);font-size:14px">${initials(j.company)}</span><span class="grow" style="min-width:0"><b class="small">${j.title}</b><br /><span class="tiny muted">${j.company} · ${j.place}</span><br /><span class="pill pill-gold" style="margin-top:4px;height:20px;font-size:11px">${j.contract}</span></span></button>`)}</div>`}
     ${(prods.data || []).length > 0 && html`<div class="dk-card j-scope"><div class="dk-h"><${JoyauLogo} slogan=${false} /><button class="link" onClick=${() => go("joyau")}>La boutique</button></div>

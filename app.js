@@ -24,6 +24,10 @@ const FC_HOST = /(^|\.)forcechretienne\.com$/.test(location.hostname);
 const JOYAU_URL = FC_HOST || JOYAU_HOST ? "https://www.joyau-ci.com/" : location.origin + "/joyau";
 const JOYAU_HOME = JOYAU_HOST ? "/" : "/joyau";
 function joyauLink(q) { return JOYAU_URL + q; }
+/* Liens de partage : une vraie page par annonce / boutique (aperçu WhatsApp + Google) */
+function jSlug(s) { return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60).replace(/-+$/g, ""); }
+function pLink(p) { return FC_HOST || JOYAU_HOST ? "https://www.joyau-ci.com/p/" + (jSlug(p.name) ? jSlug(p.name) + "-" : "") + String(p.id).slice(0, 8) : joyauLink("?p=" + p.id); }
+function sLink(s) { return FC_HOST || JOYAU_HOST ? "https://www.joyau-ci.com/s/" + (jSlug(s.name) ? jSlug(s.name) + "-" : "") + String(s.id).slice(0, 8) : joyauLink("?s=" + s.id); }
 function goFC(start) { location.href = (JOYAU_HOST ? "https://www.forcechretienne.com/" : "/") + (start ? "?start=" + start : ""); }
 async function shareLink(title, text, url) {
   try { if (navigator.share) { await navigator.share({ title, text, url }); return; } } catch (e) { if (e && e.name === "AbortError") return; }
@@ -57,6 +61,7 @@ function uid() { return S.session ? S.session.user.id : null; }
 /* Messages d'erreur compréhensibles */
 function errText(e) {
   const m = (e && (e.message || e.error_description || String(e))) || "";
+  if (/^FC: /.test(m)) return m.slice(4);
   if (/Invalid login credentials/i.test(m)) return "E-mail ou mot de passe incorrect.";
   if (/Email not confirmed/i.test(m)) return "Confirmez d'abord votre adresse e-mail grâce au lien reçu, puis reconnectez-vous.";
   if (/User already registered|already been registered/i.test(m)) return "Un compte existe déjà avec cet e-mail. Connectez-vous.";
@@ -410,6 +415,12 @@ async function boot() {
 }
 /* Ouvre le bon écran quand on touche une notification (?open=…) */
 function openFromUrl(search) {
+  const fo = window.FC_OPEN; window.FC_OPEN = null;
+  if (/^\/(p|s)\//.test(location.pathname)) {
+    try { history.replaceState(null, "", JOYAU_HOME); } catch (e) {}
+    if (fo && (fo.p || fo.s)) search = "?" + (fo.p ? "p=" + fo.p : "s=" + fo.s);
+    else setTimeout(() => toast("Cette annonce n'est plus disponible."), 600);
+  }
   const qs = new URLSearchParams(search || "");
   const pId = qs.get("p"), sId = qs.get("s"), start = qs.get("start");
   if (pId || sId || start) {
@@ -431,6 +442,8 @@ function openFromUrl(search) {
   else if (v === "network" || v === "home" || v === "opps" || v === "messages") go(v);
   else if (v.startsWith("chat:")) { UI.tab = "messages"; UI.stack = []; if (isDesk()) UI.dkChat = v.slice(5); else push("chat", { id: v.slice(5) }); }
   else if (v.startsWith("profile:")) { UI.stack = []; push("profile", { id: v.slice(8) }); }
+  else if (v.startsWith("event:")) { UI.stack = []; push("event", { id: v.slice(6) }); }
+  else if (v === "events") { UI.opp = "events"; go("opps"); }
   refresh();
 }
 let RT = null;
@@ -697,7 +710,7 @@ function TopBar() {
 }
 
 /* ---------- Fil ---------- */
-const POST_SEL = "*, author_p:profiles!posts_author_fkey(" + PROFILE_COLS + "), post_likes(user_id), comments(count)";
+const POST_SEL = "*, author_p:profiles!posts_author_fkey(" + PROFILE_COLS + "), post_likes(user_id), comments(count), ev:events(id,title,kind,starts_at,ends_at,mode,place,city,capacity,event_attendees(user_id))";
 function PostCard({ p }) {
   const [open, setOpen] = useState(false);
   const [txt, setTxt] = useState("");
@@ -719,10 +732,11 @@ function PostCard({ p }) {
       <button style="border:0;background:none;padding:0" aria-label=${"Profil de " + fullName(m)} onClick=${() => push("profile", { id: p.author })}><${Avatar} p=${m} size=${46} /></button>
       <span class="grow" style="min-width:0"><b style="font-size:15px">${fullName(m)}</b><${Verified} /><br /><span class="tiny muted">${jobLine(m)} · ${ago(p.created_at)}</span></span>
       ${p.kind !== "Publication" && html`<span class="pill pill-gold">${p.kind}</span>`}
-      ${p.author === uid() && html`<button class="icon-btn" style="width:34px;height:34px;background:none" aria-label="Modifier la publication" onClick=${() => push("compose", { edit: p })}><${Icon} n="edit" s=${17} c="#63666F" /></button>`}
-      ${(p.author === uid() || isAdmin()) && html`<button class="icon-btn" style="width:34px;height:34px;background:none" aria-label="Supprimer la publication" onClick=${del}><${Icon} n="trash" s=${17} c="#63666F" /></button>`}
+      ${p.author === uid() && !p.event_id && html`<button class="icon-btn" style="width:34px;height:34px;background:none" aria-label="Modifier la publication" onClick=${() => push("compose", { edit: p })}><${Icon} n="edit" s=${17} c="#63666F" /></button>`}
+      ${(p.author === uid() || isAdmin()) && !p.event_id && html`<button class="icon-btn" style="width:34px;height:34px;background:none" aria-label="Supprimer la publication" onClick=${del}><${Icon} n="trash" s=${17} c="#63666F" /></button>`}
     </div>
     <p class="txt">${p.text}</p>
+    ${p.ev && html`<button class="ev-mini" onClick=${() => push("event", { id: p.ev.id })}><${EvDate} d=${p.ev.starts_at} /><span class="grow col" style="gap:3px;min-width:0;text-align:left"><b class="small">${evDay(p.ev.starts_at)} · ${evTime(p.ev)}</b><span class="tiny muted">${evPlace(p.ev) || "Lieu à préciser"} · ${evCount(p.ev)} participant${evCount(p.ev) > 1 ? "s" : ""}</span></span><span class="btn btn-gold btn-sm" style="flex:none">${evPast(p.ev) ? "Voir" : evGoing(p.ev) ? "J'y vais" : "Je participe"}</span></button>`}
     ${p.image_url && html`<div class="media"><img src=${p.image_url} alt="Photo jointe à la publication" loading="lazy" /></div>`}
     <div class="row tiny muted" style="margin-top:10px;justify-content:space-between"><span>${nLikes} j'aime</span><span>${nCom} commentaire${nCom > 1 ? "s" : ""}</span></div>
     <div class="acts">
@@ -757,7 +771,7 @@ function HomeTab() {
     <div class="row" style="margin-top:12px;gap:8px">
       <button class="btn btn-ghost btn-sm grow" onClick=${() => push("compose", { kind: "Témoignage" })}><${Icon} n="star" s=${17} c="#8E6A1C" />Témoignage</button>
       <button class="btn btn-ghost btn-sm grow" onClick=${() => push("jobForm")}><${Icon} n="brief" s=${17} c="#8E6A1C" />Emploi</button>
-      <button class="btn btn-ghost btn-sm grow" onClick=${() => push("compose", { kind: "Événement" })}><${Icon} n="calendar" s=${17} c="#8E6A1C" />Événement</button>
+      <button class="btn btn-ghost btn-sm grow" onClick=${() => push("eventForm")}><${Icon} n="calendar" s=${17} c="#8E6A1C" />Événement</button>
     </div>
     ${S.me && !S.me.secteur && html`<div class="card row" style="margin-top:12px;gap:12px;background:var(--gold-soft);border-color:var(--gold-line)"><span class="ic" style="width:40px;height:40px;border-radius:12px;background:#fff;display:flex;align-items:center;justify-content:center;flex:none"><${Icon} n="brief" s=${20} c="#8E6A1C" /></span><span class="grow small" style="line-height:1.45"><b>Complétez votre profil</b><br />Indiquez votre domaine d'activité pour que les membres sachent ce que vous faites.</span><button class="btn btn-ink btn-sm" onClick=${() => push("editProfile")}>Compléter</button></div>`}
     ${!UI.pushHidden && html`<div style="margin-top:12px;position:relative"><${PushCard} compact onDone=${() => { UI.pushHidden = true; }} /></div>`}
@@ -791,7 +805,7 @@ function Compose({ kind: k0, edit }) {
     <${OvHead} title=${edit ? "Modifier la publication" : "Nouvelle publication"} right=${html`<${Busy} on=${busy} cls="btn btn-gold btn-sm" disabled=${!text.trim()} onClick=${publish}>${edit ? "Enregistrer" : "Publier"}<//>`} />
     <div class="ov-body col" style="gap:16px">
       <div class="row"><${Avatar} p=${S.me} size=${46} /><span><b>${fullName(S.me)}</b><br /><span class="tiny muted">Visible par tous les membres</span></span></div>
-      <div class="chips" style="margin:0;padding:0">${["Publication", "Témoignage", "Événement", "Annonce"].map(x => html`<button key=${x} class=${"chip" + (x === kind ? " on" : "")} onClick=${() => setKind(x)}>${x}</button>`)}</div>
+      <div class="chips" style="margin:0;padding:0">${["Publication", "Témoignage", "Annonce"].concat(e0.kind === "Événement" ? ["Événement"] : []).map(x => html`<button key=${x} class=${"chip" + (x === kind ? " on" : "")} onClick=${() => setKind(x)}>${x}</button>`)}</div>
       <textarea id="compose-text" class="input" style="min-height:170px;font-size:16.5px;border:0;padding:4px 0" value=${text} onInput=${e => setText(e.target.value)} placeholder=${kind === "Témoignage" ? "Racontez ce que Dieu a fait dans votre vie professionnelle…" : kind === "Événement" ? "Quoi, où, quand ? Comment s'inscrire ?" : "De quoi voulez-vous parler ?"}></textarea>
       ${prev ? html`<div style="position:relative"><img src=${prev} alt="Aperçu" style="width:100%;border-radius:16px;display:block" /><button class="icon-btn" aria-label="Retirer la photo" style="position:absolute;top:8px;right:8px;background:#fff" onClick=${() => { setImg(null); setPrev(""); }}><${Icon} n="close" /></button></div>`
         : html`<${Upload} id="compose-img" icon="photo" label="Ajouter une photo" sub="Facultatif" max=${1400} onFile=${(b, u) => { setImg(b); setPrev(u); }} />`}
@@ -976,8 +990,8 @@ function NewMsgSheet() {
 function Notifs() {
   const n = useData("notifs", () => q(sb.from("notifications").select("*").eq("user_id", uid()).order("created_at", { ascending: false }).limit(80)));
   useEffect(() => () => { sb.from("notifications").update({ read: true }).eq("user_id", uid()).eq("read", false).then(() => { delete CACHE.unread; refresh(); }); }, []);
-  const ic = { admin: "shield", person: "users", joyau: "store", comment: "comment", job: "brief", like: "like" };
-  const open = x => { const l = x.link || ""; if (l.startsWith("profile:")) push("profile", { id: l.slice(8) }); else if (l === "network") go("network"); else if (l === "opps") { UI.opp = "jobs"; go("opps"); } else if (l === "home") go("home"); else if (l === "admin" && isAdmin()) { UI.stack = []; push("admin"); } else if (l === "shop") { UI.stack = []; push("shop"); } };
+  const ic = { admin: "shield", person: "users", joyau: "store", comment: "comment", job: "brief", like: "like", event: "calendar" };
+  const open = x => { const l = x.link || ""; if (l.startsWith("profile:")) push("profile", { id: l.slice(8) }); else if (l.startsWith("event:")) push("event", { id: l.slice(6) }); else if (l === "events") { UI.opp = "events"; go("opps"); } else if (l === "network") go("network"); else if (l === "opps") { UI.opp = "jobs"; go("opps"); } else if (l === "home") go("home"); else if (l === "admin" && isAdmin()) { UI.stack = []; push("admin"); } else if (l === "shop") { UI.stack = []; push("shop"); } };
   return html`<div class="overlay">
     <${OvHead} title="Notifications" right=${html`<button class="link" onClick=${async () => { await sb.from("notifications").update({ read: true }).eq("user_id", uid()); delete CACHE.unread; refresh(); }}>Tout lu</button>`} />
     <div class="ov-body" style="padding-top:4px">
@@ -1013,8 +1027,8 @@ function OppsTab() {
   const [seg, setSeg] = useState(UI.opp || "jobs");
   const set = v => { UI.opp = v; setSeg(v); };
   return html`<div class="page">
-    <div style="padding-top:14px"><div class="seg"><button class=${seg === "jobs" ? "on" : ""} onClick=${() => set("jobs")}>Emplois</button><button class=${seg === "services" ? "on" : ""} onClick=${() => set("services")}>Services</button><button class=${seg === "deals" ? "on" : ""} onClick=${() => set("deals")}>Affaires</button></div></div>
-    ${seg === "jobs" ? html`<${Jobs} />` : seg === "services" ? html`<${Services} />` : html`<${Deals} />`}
+    <div style="padding-top:14px"><div class="seg"><button class=${seg === "jobs" ? "on" : ""} onClick=${() => set("jobs")}>Emplois</button><button class=${seg === "services" ? "on" : ""} onClick=${() => set("services")}>Services</button><button class=${seg === "deals" ? "on" : ""} onClick=${() => set("deals")}>Affaires</button><button class=${seg === "events" ? "on" : ""} onClick=${() => set("events")}>Événements</button></div></div>
+    ${seg === "jobs" ? html`<${Jobs} />` : seg === "services" ? html`<${Services} />` : seg === "events" ? html`<${Events} />` : html`<${Deals} />`}
   </div>`;
 }
 
@@ -1539,6 +1553,171 @@ function AppCard({ a, j }) {
   </div>`;
 }
 
+/* ===== Événements : agenda (date, lieu, participants, rappel la veille) ===== */
+const EV_KINDS = ["Conférence", "Séminaire", "Formation", "Réseautage", "Culte & veillée", "Concert", "Autre"];
+const EV_SEL = "*, a:profiles!events_author_fkey(" + PROFILE_COLS + "), event_attendees(user_id)";
+const MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+const MOIS_C = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
+const JOURS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
+function hm(d) { const x = new Date(d); return String(x.getHours()).padStart(2, "0") + "h" + String(x.getMinutes()).padStart(2, "0"); }
+function evDay(d) { const x = new Date(d); const j = JOURS[x.getDay()]; return j[0].toUpperCase() + j.slice(1) + " " + x.getDate() + " " + MOIS[x.getMonth()] + (x.getFullYear() !== new Date().getFullYear() ? " " + x.getFullYear() : ""); }
+function evTime(x) { return hm(x.starts_at) + (x.ends_at ? " – " + (new Date(x.ends_at).toDateString() === new Date(x.starts_at).toDateString() ? hm(x.ends_at) : evDay(x.ends_at) + " " + hm(x.ends_at)) : ""); }
+function evPlace(x) { return x.mode === "online" ? "En ligne" : [x.place, x.city].filter(Boolean).join(", "); }
+function evPast(x) { return new Date(x.ends_at || x.starts_at).getTime() < Date.now(); }
+function evGoing(x) { return (x.event_attendees || []).some(a => a.user_id === uid()); }
+function evCount(x) { return (x.event_attendees || []).length; }
+function evFull(x) { return !!x.capacity && evCount(x) >= x.capacity; }
+function EvDate({ d, big }) {
+  const x = new Date(d);
+  return html`<span class=${"ev-date" + (big ? " big" : "")}><b>${x.getDate()}</b><span>${MOIS_C[x.getMonth()]}</span></span>`;
+}
+async function evToggle(x) {
+  try {
+    if (evGoing(x)) { await q(sb.from("event_attendees").delete().eq("event_id", x.id).eq("user_id", uid())); toast("Vous ne participez plus à cet événement."); }
+    else { await q(sb.from("event_attendees").insert({ event_id: x.id, user_id: uid() })); toast("C'est noté ! Vous recevrez un rappel la veille."); }
+    for (const k in CACHE) if (/^ev/.test(k) || k === "posts") delete CACHE[k];
+    refresh();
+  } catch (e) { fail(e); }
+}
+function evIcs(x) {
+  const z = d => new Date(d).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+  const esc = s => String(s || "").replace(/([,;\\])/g, "\\$1").replace(/\n/g, "\\n");
+  const end = x.ends_at || new Date(new Date(x.starts_at).getTime() + 2 * 3600e3).toISOString();
+  const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Force Chretienne//FR", "BEGIN:VEVENT", "UID:" + x.id + "@forcechretienne.com", "DTSTAMP:" + z(new Date()), "DTSTART:" + z(x.starts_at), "DTEND:" + z(end),
+    "SUMMARY:" + esc(x.title), "LOCATION:" + esc(x.mode === "online" ? x.online_url : evPlace(x)), "DESCRIPTION:" + esc(x.description), "BEGIN:VALARM", "TRIGGER:-PT2H", "ACTION:DISPLAY", "DESCRIPTION:" + esc(x.title), "END:VALARM", "END:VEVENT", "END:VCALENDAR"].join("\r\n");
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([ics], { type: "text/calendar" })); a.download = "evenement.ics"; document.body.appendChild(a); a.click(); a.remove();
+}
+function EventCard({ x }) {
+  const going = evGoing(x), n = evCount(x), past = evPast(x);
+  return html`<button class="card ev-card" onClick=${() => push("event", { id: x.id })}>
+    <${EvDate} d=${x.starts_at} />
+    <span class="grow col" style="gap:5px;min-width:0;text-align:left">
+      <span class="row" style="gap:6px;flex-wrap:wrap"><span class="pill pill-gold">${x.kind}</span>${going && !past && html`<span class="pill pill-ok">Vous participez</span>`}${past && html`<span class="pill pill-grey">Passé</span>`}${!past && evFull(x) && !going && html`<span class="pill pill-grey">Complet</span>`}</span>
+      <b style="font-size:15px;line-height:1.3">${x.title}</b>
+      <span class="tiny muted">${evDay(x.starts_at)} · ${evTime(x)}</span>
+      <span class="row tiny" style="gap:5px;color:#5B4612"><${Icon} n=${x.mode === "online" ? "eye" : "pin"} s=${14} c="#8E6A1C" />${evPlace(x) || "Lieu à préciser"}</span>
+      <span class="tiny muted">${n} participant${n > 1 ? "s" : ""}${x.capacity ? " · " + x.capacity + " places" : ""}</span>
+    </span>
+    ${x.image_url && html`<img class="ev-thumb" src=${x.image_url} alt="" loading="lazy" />`}
+  </button>`;
+}
+function Events() {
+  const [seg, setSeg0] = useState(UI.evSeg || "next");
+  const setSeg = v => { UI.evSeg = v; setSeg0(v); };
+  const [k, setK] = useState("Tout"); const [city, setCity] = useState("");
+  const d = useData("ev-list", () => q(sb.from("events").select(EV_SEL).order("starts_at").limit(400)));
+  const all = d.data || [];
+  const next = all.filter(x => !evPast(x));
+  const mine = all.filter(x => x.author === uid() || evGoing(x)).sort((a, b) => evPast(a) - evPast(b) || (evPast(a) ? new Date(b.starts_at) - new Date(a.starts_at) : new Date(a.starts_at) - new Date(b.starts_at)));
+  const cities = [...new Set(next.map(x => x.mode === "online" ? "En ligne" : x.city).filter(Boolean))].sort();
+  const list = seg === "mine" ? mine : next.filter(x => (k === "Tout" || x.kind === k) && (!city || (city === "En ligne" ? x.mode === "online" : x.city === city)));
+  return html`<div>
+    <div class="row" style="justify-content:space-between;margin:18px 0 10px"><span><h2 style="font-size:20px">Événements</h2><span class="tiny muted">Conférences, séminaires, rencontres, cultes</span></span><button class="btn btn-gold btn-sm" onClick=${() => push("eventForm")}><${Icon} n="plus" s=${17} w=${2.6} />Créer</button></div>
+    <div class="seg" style="margin-bottom:10px"><button class=${seg === "next" ? "on" : ""} onClick=${() => setSeg("next")}>À venir</button><button class=${seg === "mine" ? "on" : ""} onClick=${() => setSeg("mine")}>Mes événements${mine.filter(x => !evPast(x)).length ? " (" + mine.filter(x => !evPast(x)).length + ")" : ""}</button></div>
+    ${seg === "next" && html`<div class="chips">${["Tout"].concat(EV_KINDS).map(x => html`<button key=${x} class=${"chip" + (x === k ? " on" : "")} onClick=${() => setK(x)}>${x}</button>`)}</div>
+      ${cities.length > 1 && html`<div class="chips" style="margin-top:6px">${cities.map(x => html`<button key=${x} class=${"chip" + (x === city ? " on" : "")} style="font-size:13px" onClick=${() => setCity(city === x ? "" : x)}><${Icon} n="pin" s=${13} />${x}</button>`)}</div>`}`}
+    ${d.loading && !d.data && html`<${Loading} />`}
+    <div class="ev-list">${list.map(x => html`<${EventCard} key=${x.id} x=${x} />`)}</div>
+    ${!d.loading && !list.length && (seg === "mine"
+      ? html`<${Empty} icon="calendar" title="Aucun événement pour vous" text="Les événements que vous créez ou auxquels vous participez apparaîtront ici."><button class="btn btn-gold" onClick=${() => setSeg("next")}>Voir les événements à venir</button><//>`
+      : html`<${Empty} icon="calendar" title=${all.length ? "Aucun événement avec ces filtres" : "Aucun événement à venir"} text="Conférence, séminaire, rencontre ou culte : annoncez le prochain événement à la communauté."><button class="btn btn-gold" onClick=${() => push("eventForm")}>Créer un événement</button><//>`)}
+  </div>`;
+}
+function EventView({ id }) {
+  const d = useData("ev:" + id, () => q(sb.from("events").select("*, a:profiles!events_author_fkey(" + PROFILE_COLS + "), event_attendees(user_id, created_at, p:profiles!event_attendees_user_id_fkey(" + PROFILE_COLS + "))").eq("id", id).maybeSingle()));
+  const x = d.data;
+  if (d.loading && !x) return html`<div class="overlay"><${OvHead} title="Événement" /><${Loading} /></div>`;
+  if (!x) return html`<div class="overlay"><${OvHead} title="Événement" /><div class="ov-body"><${Empty} icon="calendar" title="Événement introuvable" text="Il a peut-être été annulé par son organisateur." /></div></div>`;
+  const mine = x.author === uid(), going = evGoing(x), past = evPast(x), n = evCount(x), full = evFull(x);
+  const del = () => openSheet("confirm", { title: "Supprimer cet événement ?", text: n ? "Les " + n + " participant" + (n > 1 ? "s seront prévenus" : " sera prévenu") + " de l'annulation." : "Il disparaîtra de l'agenda et du fil.", ok: "Supprimer", fn: async () => { await q(sb.from("events").delete().eq("id", x.id)); for (const k in CACHE) if (/^ev/.test(k) || k === "posts") delete CACHE[k]; UI.stack = []; UI.opp = "events"; UI.tab = "opps"; toast("Événement supprimé."); } });
+  const share = () => { const t = x.title + "\n" + evDay(x.starts_at) + " · " + evTime(x) + "\n" + evPlace(x) + "\n\n— Événement sur Force Chrétienne"; if (navigator.share) navigator.share({ text: t }).catch(() => {}); else if (navigator.clipboard) navigator.clipboard.writeText(t).then(() => toast("Texte copié.")); };
+  const map = x.mode !== "online" && evPlace(x) ? "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(evPlace(x)) : "";
+  const people = (x.event_attendees || []).slice().sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+  return html`<div class="overlay wide"><${OvHead} title="Événement" right=${html`<button class="icon-btn" aria-label="Partager l'événement" onClick=${share}><${Icon} n="share" s=${19} /></button>`} />
+    <div class="ov-body col" style="gap:14px">
+      ${x.image_url && html`<div style="border-radius:18px;overflow:hidden;background:var(--soft)"><img src=${x.image_url} alt=${"Affiche : " + x.title} style="width:100%;display:block;max-height:460px;object-fit:cover" /></div>`}
+      <span class="row" style="gap:6px;flex-wrap:wrap"><span class="pill pill-gold">${x.kind}</span>${past && html`<span class="pill pill-grey">Événement passé</span>`}${!past && full && html`<span class="pill pill-grey">Complet</span>`}</span>
+      <h1 style="font-size:23px;line-height:1.25">${x.title}</h1>
+      <div class="card col" style="gap:12px;background:var(--soft);border:0">
+        <div class="row" style="gap:12px;align-items:center"><${EvDate} d=${x.starts_at} big /><span class="col" style="gap:2px"><b>${evDay(x.starts_at)}</b><span class="small muted">${evTime(x)}</span></span></div>
+        <div class="row" style="gap:10px;align-items:flex-start"><span class="ev-ic"><${Icon} n=${x.mode === "online" ? "eye" : "pin"} s=${18} c="#8E6A1C" /></span><span class="col grow" style="gap:4px"><b>${x.mode === "online" ? "En ligne" : evPlace(x) || "Lieu à préciser"}</b>
+          ${map && html`<a class="link small" href=${map} target="_blank" rel="noopener">Voir sur la carte</a>`}
+          ${x.mode === "online" && x.online_url && (going || mine) && html`<a class="link small" href=${x.online_url} target="_blank" rel="noopener">Rejoindre en ligne</a>`}
+          ${x.mode === "online" && x.online_url && !going && !mine && html`<span class="tiny muted">Le lien apparaît quand vous participez.</span>`}</span></div>
+        <div class="row" style="gap:10px;align-items:center"><span class="ev-ic"><${Icon} n="users" s=${18} c="#8E6A1C" /></span><b>${n} participant${n > 1 ? "s" : ""}${x.capacity ? " sur " + x.capacity + " places" : ""}</b></div>
+      </div>
+      ${!past && (going
+        ? html`<div class="col" style="gap:8px"><div class="demo-note" style="background:var(--ok-soft);color:var(--ok)"><b>Vous participez.</b> Un rappel vous sera envoyé la veille.</div><span class="row" style="gap:8px;flex-wrap:wrap"><button class="btn btn-line grow" onClick=${() => evIcs(x)}><${Icon} n="calendar" s=${17} />Ajouter à mon agenda</button><button class="btn btn-line grow" onClick=${() => evToggle(x)}>Je ne participe plus</button></span></div>`
+        : !mine && html`<${Busy} cls="btn btn-gold btn-block" disabled=${full} onClick=${() => evToggle(x)}>${full ? "Complet" : html`<${Icon} n="check" s=${18} />Je participe`}<//>`)}
+      ${x.description && html`<div class="col" style="gap:6px"><b>À propos</b><p style="line-height:1.6;white-space:pre-wrap">${x.description}</p></div>`}
+      <button class="row card" style="gap:12px;text-align:left" onClick=${() => push("profile", { id: x.author })}><${Avatar} p=${x.a} size=${44} /><span class="grow col" style="gap:2px;min-width:0"><span class="tiny muted">Organisé par</span><b>${fullName(x.a)}</b><span class="tiny muted">${jobLine(x.a)}</span></span></button>
+      ${!mine && !past && html`<button class="btn btn-line btn-block" onClick=${() => openChat(x.author)}><${Icon} n="chat" s=${17} />Contacter l'organisateur</button>`}
+      ${(mine || isAdmin()) && html`<div class="col" style="gap:10px"><b>Participants (${n})</b>
+        ${people.length ? people.map(a => html`<button key=${a.user_id} class="row" style="gap:10px;border:0;background:none;padding:4px 0;text-align:left" onClick=${() => push("profile", { id: a.user_id })}><${Avatar} p=${a.p} size=${36} /><span class="grow col" style="min-width:0"><b class="small">${fullName(a.p)}</b><span class="tiny muted">${jobLine(a.p)}</span></span></button>`) : html`<span class="small muted">Personne pour le moment. Partagez l'événement pour le faire connaître.</span>`}</div>`}
+      ${(mine || isAdmin()) && html`<span class="row" style="gap:8px">${mine && html`<button class="btn btn-line grow" onClick=${() => push("eventForm", { edit: x })}><${Icon} n="edit" s=${16} />Modifier</button>`}<button class="btn btn-danger grow" onClick=${del}><${Icon} n="trash" s=${16} />Supprimer</button></span>`}
+    </div></div>`;
+}
+function dIn(d) { const x = new Date(d); return x.getFullYear() + "-" + String(x.getMonth() + 1).padStart(2, "0") + "-" + String(x.getDate()).padStart(2, "0"); }
+function tIn(d) { const x = new Date(d); return String(x.getHours()).padStart(2, "0") + ":" + String(x.getMinutes()).padStart(2, "0"); }
+function EventForm({ edit }) {
+  const e0 = edit || {};
+  const [f, setF] = useState({ title: e0.title || "", kind: e0.kind || "Conférence", day: e0.starts_at ? dIn(e0.starts_at) : "", start: e0.starts_at ? tIn(e0.starts_at) : "", end: e0.ends_at ? tIn(e0.ends_at) : "",
+    mode: e0.mode || "place", place: e0.place || "", city: e0.city || "", online_url: e0.online_url || "", capacity: e0.capacity ? String(e0.capacity) : "", description: e0.description || "" });
+  const [img, setImg] = useState(null); const [prev, setPrev] = useState(e0.image_url || "");
+  const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
+  const set = k => e => setF(Object.assign({}, f, { [k]: e.target.value }));
+  const setv = (k, v) => setF(Object.assign({}, f, { [k]: v }));
+  const submit = async () => {
+    setErr("");
+    if (f.title.trim().length < 3) { setErr("Donnez un titre à l'événement."); return; }
+    if (!f.day || !f.start) { setErr("Indiquez la date et l'heure de début."); return; }
+    const starts = new Date(f.day + "T" + f.start);
+    if (isNaN(starts)) { setErr("Date ou heure invalide."); return; }
+    if (!edit && starts.getTime() < Date.now() - 3600e3) { setErr("La date de l'événement est déjà passée."); return; }
+    let ends = null; if (f.end) { ends = new Date(f.day + "T" + f.end); if (ends <= starts) ends = new Date(ends.getTime() + 86400e3); }
+    if (f.mode === "place" && !f.place.trim() && !f.city.trim()) { setErr("Indiquez le lieu de l'événement."); return; }
+    if (f.mode === "online" && !/^https?:\/\/\S+\.\S+/.test(f.online_url.trim())) { setErr("Collez le lien de la réunion en ligne (Zoom, Meet, YouTube…), commençant par https://"); return; }
+    const cap = f.capacity ? parseInt(f.capacity, 10) : null;
+    if (f.capacity && (!cap || cap < 1)) { setErr("Le nombre de places doit être un nombre."); return; }
+    setBusy(true);
+    try {
+      const image_url = img ? publicUrl("posts", await uploadFile("posts", img, "evenement")) : prev;
+      const row = { title: f.title.trim(), kind: f.kind, starts_at: starts.toISOString(), ends_at: ends ? ends.toISOString() : null, mode: f.mode, place: f.mode === "place" ? f.place.trim() : "", city: f.mode === "place" ? f.city.trim() : "",
+        online_url: f.mode === "online" ? f.online_url.trim() : "", capacity: cap, description: f.description.trim(), image_url };
+      let id = edit && edit.id;
+      if (edit) await q(sb.from("events").update(row).eq("id", edit.id));
+      else { const r = await q(sb.from("events").insert(Object.assign({ author: uid() }, row)).select("id").single()); id = r.id; }
+      for (const k in CACHE) if (/^ev/.test(k) || k === "posts") delete CACHE[k];
+      UI.stack = []; UI.opp = "events"; UI.evSeg = "next"; UI.tab = "opps"; push("event", { id }); refresh();
+      toast(edit ? "Événement modifié." + (edit.event_attendees && edit.event_attendees.length ? " Les participants sont prévenus si la date ou le lieu a changé." : "") : "Votre événement est publié dans l'agenda et dans le fil.");
+    } catch (e) { fail(e); }
+    setBusy(false);
+  };
+  return html`<div class="overlay"><${OvHead} title=${edit ? "Modifier l'événement" : "Créer un événement"} />
+    <div class="ov-body col" style="gap:14px">
+      <${Field} label="Type d'événement"><div class="chips" style="margin:0;padding:0;flex-wrap:wrap">${EV_KINDS.map(x => html`<button key=${x} class=${"chip" + (f.kind === x ? " on" : "")} onClick=${() => setv("kind", x)}>${x}</button>`)}</div><//>
+      <${Field} label="Titre" req><input id="ev-title" class="input" maxlength="140" value=${f.title} onInput=${set("title")} placeholder="Ex. Petit-déjeuner des entrepreneurs chrétiens" /><//>
+      <div class="pf-grid">
+        <${Field} label="Date" req><input id="ev-day" type="date" class="input" value=${f.day} onInput=${set("day")} /><//>
+        <${Field} label="Heure de début" req><input id="ev-start" type="time" class="input" value=${f.start} onInput=${set("start")} /><//>
+        <${Field} label="Heure de fin" hint="Facultatif"><input id="ev-end" type="time" class="input" value=${f.end} onInput=${set("end")} /><//>
+        <${Field} label="Nombre de places" hint="Laissez vide si illimité"><input id="ev-cap" class="input" inputmode="numeric" value=${f.capacity} onInput=${e => setv("capacity", e.target.value.replace(/\D/g, ""))} placeholder="Ex. 80" /><//>
+      </div>
+      <${Field} label="Où ?"><div class="seg"><button class=${f.mode === "place" ? "on" : ""} onClick=${() => setv("mode", "place")}>Sur place</button><button class=${f.mode === "online" ? "on" : ""} onClick=${() => setv("mode", "online")}>En ligne</button></div><//>
+      ${f.mode === "place" ? html`<div class="pf-grid">
+          <${Field} label="Lieu" req><input id="ev-place" class="input" value=${f.place} onInput=${set("place")} placeholder="Ex. Salle polyvalente, Église …" /><//>
+          <${Field} label="Commune / ville"><input id="ev-city" class="input" value=${f.city} onInput=${set("city")} placeholder="Ex. Cocody" /><//>
+        </div>`
+        : html`<${Field} label="Lien de la réunion" req hint="Visible seulement par les participants."><input id="ev-url" class="input" inputmode="url" value=${f.online_url} onInput=${set("online_url")} placeholder="https://…" /><//>`}
+      <${Field} label="Description"><textarea id="ev-desc" class="input" value=${f.description} onInput=${set("description")} placeholder="Programme, intervenants, public visé, tenue, participation aux frais…"></textarea><//>
+      ${prev ? html`<div style="position:relative"><img src=${prev} alt="Affiche" style="width:100%;border-radius:16px;display:block;max-height:340px;object-fit:cover" /><button class="icon-btn" aria-label="Retirer l'affiche" style="position:absolute;top:8px;right:8px;background:#fff" onClick=${() => { setImg(null); setPrev(""); }}><${Icon} n="trash" s=${17} /></button></div>`
+        : html`<${Upload} id="ev-img" icon="photo" label="Ajouter une affiche" sub="Facultatif · elle s'affiche dans le fil et l'agenda" max=${1400} onFile=${(b, u) => { setImg(b); setPrev(u); }} />`}
+      <span class="tiny muted" style="line-height:1.5">L'événement est publié dans l'agenda et dans le fil. Les participants reçoivent un rappel sur leur téléphone la veille.</span>
+      ${err && html`<span class="err-msg">${err}</span>`}
+      <${Busy} on=${busy} onClick=${submit}>${edit ? "Enregistrer les modifications" : "Publier l'événement"}<//>
+    </div></div>`;
+}
+
 /* ===== Joyau : la marketplace intégrée ===== */
 const HERO = [
   { tag: "NOUVEAU", title: "Achetez aux membres, en un message.", text: "Choisissez, puis commandez directement sur WhatsApp", img: "sac", bg: "#0B1B3F", fg: "#fff", sub: "#C7D4F0", d1: "#1D4ED8", d2: "#3B82F6", tagBg: "#1D4ED8", tagFg: "#fff", goBg: "#fff", goFg: "#0B1B3F", go: "Voir les annonces", act: { cat: "Tout" } },
@@ -1943,7 +2122,7 @@ function Product({ id }) {
   const btn = act === "resa" ? "Demander une réservation sur WhatsApp" : act === "terrain" ? "Demander une visite ou les documents" : act === "visite" ? "Demander une visite sur WhatsApp" : act === "contact" ? "Contacter le vendeur sur WhatsApp" : "Commander sur WhatsApp";
   const go = () => { sb.rpc("product_click", { p_id: p.id }).then(() => {}, () => {}); openSheet("wa", { msg, num: waNumber(shop.whatsapp), seller: shop.name, title: act === "visite" ? "Votre demande de visite est prête" : act === "resa" ? "Votre demande de réservation est prête" : act === "terrain" ? "Votre demande est prête" : act === "contact" ? "Votre message est prêt" : "" }); };
   return html`<div class="overlay j-scope wide">
-    <${OvHead} title=${shop.name || "Joyau"} right=${html`<button class="icon-btn" style="background:var(--j-soft)" aria-label="Partager ce produit" onClick=${() => shareLink(p.name, p.name + " à " + priceLabel(p) + " sur Joyau", joyauLink("?p=" + p.id))}><${Icon} n="share" s=${19} c="#0B1B3F" /></button><button class="icon-btn" style="background:var(--j-soft)" aria-label=${fav ? "Retirer des favoris" : "Ajouter aux favoris"} onClick=${() => toggleFav(p.id)}><${Icon} n="heart" s=${20} c=${fav ? "#D62839" : "#0B1B3F"} fill=${fav ? "#D62839" : "none"} /></button>`} />
+    <${OvHead} title=${shop.name || "Joyau"} right=${html`<button class="icon-btn" style="background:var(--j-soft)" aria-label="Partager ce produit" onClick=${() => shareLink(p.name, p.name + " à " + priceLabel(p) + " sur Joyau", pLink(p))}><${Icon} n="share" s=${19} c="#0B1B3F" /></button><button class="icon-btn" style="background:var(--j-soft)" aria-label=${fav ? "Retirer des favoris" : "Ajouter aux favoris"} onClick=${() => toggleFav(p.id)}><${Icon} n="heart" s=${20} c=${fav ? "#D62839" : "#0B1B3F"} fill=${fav ? "#D62839" : "none"} /></button>`} />
     <div class="prod-grid"><div class="prod-ph-wrap"><div class="prod-ph" style="aspect-ratio:1/1;max-height:420px;width:100%;background:var(--j-soft);overflow:hidden;position:relative"><img src=${pics[ph] || p.photo_url} alt=${p.name} style="width:100%;height:100%;object-fit:cover;display:block" />${st && st.out && html`<span class="out-tag">${st.txt}</span>`}</div>
       ${pics.length > 1 && html`<div class="sv-gal">${pics.map((u, i) => html`<button key=${i} class=${i === ph ? "on" : ""} aria-label=${"Photo " + (i + 1)} onClick=${() => setPh(i)}><img src=${u} alt="" /></button>`)}</div>`}</div>
     <div class="ov-body col" style="gap:16px">
@@ -1967,7 +2146,7 @@ function Product({ id }) {
         : html`<button class="btn btn-j btn-block" style="height:58px;font-size:16.5px;padding:0 12px" onClick=${go}><span style="display:inline-flex;flex:none"><${Icon} n="wa" s=${22} /></span>${btn}</button>`}
       ${telNumber(shop.tel) && html`<a class="btn btn-line btn-block" style="border-color:var(--j-line);color:#0B1B3F;height:50px" href=${"tel:+" + telNumber(shop.tel)}><${Icon} n="phone" s=${19} />Appeler ${shop.name}</a>`}
       <p class="center small" style="color:var(--j-muted);margin-top:-8px">${act === "resa" ? "Réservation, paiement et arrivée à confirmer directement avec l'établissement." : act === "terrain" ? "Visite, documents et paiement à voir directement avec le vendeur." : act === "visite" ? "Visite, paiement et papiers à voir directement avec le vendeur." : act === "contact" ? "Essai, paiement et papiers à voir directement avec le vendeur." : "Paiement et livraison à convenir directement avec le vendeur."}</p>
-      <button class="btn btn-line btn-block" style="border-color:var(--j-line);color:#1D4ED8" onClick=${() => shareLink(p.name, p.name + " à " + priceLabel(p) + " sur Joyau", joyauLink("?p=" + p.id))}><${Icon} n="share" s=${18} />Partager cette annonce</button>
+      <button class="btn btn-line btn-block" style="border-color:var(--j-line);color:#1D4ED8" onClick=${() => shareLink(p.name, p.name + " à " + priceLabel(p) + " sur Joyau", pLink(p))}><${Icon} n="share" s=${18} />Partager cette annonce</button>
       ${others.length > 0 && html`<div><div class="section-title" style="margin-top:8px"><h2 style="font-size:18px">Du même vendeur</h2></div><div class="pgrid">${others.map(x => html`<${ProductCard} key=${x.id} p=${x} />`)}</div></div>`}
       ${p.owner !== uid() && html`<button class="link" style="align-self:center;color:#B91C1C;font-size:13.5px" onClick=${() => openSheet("report", { product_id: p.id, shop_id: p.shop_id, name: p.name })}><${Icon} n="flag" s=${15} c="#B91C1C" />Signaler cette annonce</button>`}
     </div></div>
@@ -1988,7 +2167,7 @@ function Seller({ id }) {
   const prods = useData("shop-products:" + id, () => q(sb.from("products").select(PROD_SEL).eq("shop_id", id).eq("status", "online").order("created_at", { ascending: false })));
   const s = shop.data || {};
   const list = prods.data || [];
-  return html`<div class="overlay j-scope wide"><${OvHead} title=${s.name || "Boutique"} right=${s.id && html`<button class="icon-btn" style="background:var(--j-soft)" aria-label="Partager la boutique" onClick=${() => shareLink(s.name, "La boutique " + s.name + " sur Joyau", joyauLink("?s=" + s.id))}><${Icon} n="share" s=${19} c="#0B1B3F" /></button>`} />
+  return html`<div class="overlay j-scope wide"><${OvHead} title=${s.name || "Boutique"} right=${s.id && html`<button class="icon-btn" style="background:var(--j-soft)" aria-label="Partager la boutique" onClick=${() => shareLink(s.name, "La boutique " + s.name + " sur Joyau", sLink(s))}><${Icon} n="share" s=${19} c="#0B1B3F" /></button>`} />
     <div style="background:#1D4ED8;color:#fff;padding:22px 16px;position:relative;overflow:hidden" class="row">
       <span style="position:absolute;right:-50px;top:-70px;width:180px;height:180px;border-radius:999px;border:30px solid #2563EB"></span>
       <span class="logo-sq" style="position:relative;width:64px;height:64px;font-size:22px;background:#FFC93C;color:#0B1B3F">${initials(s.name)}</span>
@@ -2045,7 +2224,7 @@ function Shop({ kind }) {
       <div class="row" style="gap:8px"><div class="stat"><b>${list.filter(p => p.status === "online").length}</b><span>en ligne</span></div><div class="stat"><b>${views}</b><span>vues</span></div><div class="stat"><b>${clicks}</b><span>${T.clicks}</span></div></div>
       <button class="btn btn-j btn-block" onClick=${() => push("productForm", { shop: s })}><${Icon} n="plus" s=${19} w=${2.6} />${T.add}</button>
       <button class="btn btn-line btn-block" onClick=${() => push("seller", { id: s.id })}><${Icon} n="eye" s=${18} />${T.view}</button>
-      <button class="btn btn-line btn-block" onClick=${() => shareLink(s.name, (k === "services" ? "Mes services : " : k === "immobilier" ? "Mes biens immobiliers : " : "Découvrez ma boutique ") + s.name + " sur Joyau", joyauLink("?s=" + s.id))}><${Icon} n="share" s=${18} />${T.share}</button>
+      <button class="btn btn-line btn-block" onClick=${() => shareLink(s.name, (k === "services" ? "Mes services : " : k === "immobilier" ? "Mes biens immobiliers : " : "Découvrez ma boutique ") + s.name + " sur Joyau", sLink(s))}><${Icon} n="share" s=${18} />${T.share}</button>
       <div class="section-title" style="margin:6px 0 0"><h2 style="font-size:18px">${k === "services" ? "Mes services" : k === "immobilier" ? "Mes biens" : "Mes annonces"}</h2></div>
       ${list.map(p => html`<div key=${p.id} class="card row" style="border-color:var(--j-line);align-items:flex-start">
         <span style="width:68px;height:68px;border-radius:14px;background:var(--j-soft);flex:none;overflow:hidden;display:flex">${p.photo_url ? html`<img src=${p.photo_url} alt="" style="width:100%;height:100%;object-fit:cover" loading="lazy" />` : html`<${ServiceVisual} p=${p} />`}</span>
@@ -2241,7 +2420,7 @@ function ServiceView({ p }) {
     openSheet("wa", { msg: lines.join("\n"), num: waNumber(shop.whatsapp), seller: shop.name, title: "Votre demande de devis est prête" });
   };
   return html`<div class="overlay j-scope wide">
-    <${OvHead} title=${shop.name || "Joyau"} right=${html`<button class="icon-btn" style="background:var(--j-soft)" aria-label="Partager ce service" onClick=${() => shareLink(p.name, p.name + " sur Joyau", joyauLink("?p=" + p.id))}><${Icon} n="share" s=${19} c="#0B1B3F" /></button><button class="icon-btn" style="background:var(--j-soft)" aria-label=${fav ? "Retirer des favoris" : "Ajouter aux favoris"} onClick=${() => toggleFav(p.id)}><${Icon} n="heart" s=${20} c=${fav ? "#D62839" : "#0B1B3F"} fill=${fav ? "#D62839" : "none"} /></button>`} />
+    <${OvHead} title=${shop.name || "Joyau"} right=${html`<button class="icon-btn" style="background:var(--j-soft)" aria-label="Partager ce service" onClick=${() => shareLink(p.name, p.name + " sur Joyau", pLink(p))}><${Icon} n="share" s=${19} c="#0B1B3F" /></button><button class="icon-btn" style="background:var(--j-soft)" aria-label=${fav ? "Retirer des favoris" : "Ajouter aux favoris"} onClick=${() => toggleFav(p.id)}><${Icon} n="heart" s=${20} c=${fav ? "#D62839" : "#0B1B3F"} fill=${fav ? "#D62839" : "none"} /></button>`} />
     <div class="prod-grid"><div class="prod-ph-wrap"><div class="prod-ph" style="aspect-ratio:4/3;max-height:420px;width:100%;background:var(--j-soft);overflow:hidden;position:relative">${pics.length ? html`<img src=${pics[ph] || p.photo_url} alt=${p.name} style="width:100%;height:100%;object-fit:cover;display:block" />` : html`<${ServiceVisual} p=${p} big />`}</div>
       ${pics.length > 1 && html`<div class="sv-gal">${pics.map((u, i) => html`<button key=${i} class=${i === ph ? "on" : ""} aria-label=${"Photo " + (i + 1)} onClick=${() => setPh(i)}><img src=${u} alt="" /></button>`)}</div>`}</div>
     <div class="ov-body col" style="gap:16px">
@@ -2259,7 +2438,7 @@ function ServiceView({ p }) {
         ${telNumber(shop.tel) && html`<a class="btn btn-line btn-block" style="border-color:var(--j-line);color:#0B1B3F;height:50px" href=${"tel:+" + telNumber(shop.tel)}><${Icon} n="phone" s=${19} />Appeler ${shop.name}</a>`}
         <span class="center small" style="color:var(--j-muted)">Votre demande arrive directement sur le WhatsApp de ${shop.name}.</span>
       </div>
-      <button class="btn btn-line btn-block" style="border-color:var(--j-line);color:#1D4ED8" onClick=${() => shareLink(p.name, p.name + " sur Joyau", joyauLink("?p=" + p.id))}><${Icon} n="share" s=${18} />Partager ce service</button>
+      <button class="btn btn-line btn-block" style="border-color:var(--j-line);color:#1D4ED8" onClick=${() => shareLink(p.name, p.name + " sur Joyau", pLink(p))}><${Icon} n="share" s=${18} />Partager ce service</button>
       ${others.length > 0 && html`<div><div class="section-title" style="margin-top:8px"><h2 style="font-size:18px">Autres services de ce prestataire</h2></div><div class="pgrid">${others.map(x => html`<${ProductCard} key=${x.id} p=${x} />`)}</div></div>`}
       ${p.owner !== uid() && html`<button class="link" style="align-self:center;color:#B91C1C;font-size:13.5px" onClick=${() => openSheet("report", { product_id: p.id, shop_id: p.shop_id, name: p.name })}><${Icon} n="flag" s=${15} c="#B91C1C" />Signaler ce service</button>`}
     </div></div>
@@ -2570,6 +2749,7 @@ function DeskRail({ hide }) {
   const mem = useData("members", fetchMembers);
   const jobs = useData("dk-jobs", () => q(sb.from("jobs").select("*").eq("status", "online").order("created_at", { ascending: false }).limit(3)));
   const prods = useData("joyau-strip", () => q(sb.from("products").select("id,name,price,photo_url,kind,price_mode,cat").eq("status", "online").order("created_at", { ascending: false }).limit(8)));
+  const evs = useData("ev-rail", () => q(sb.from("events").select("id,title,kind,starts_at,ends_at,mode,place,city").gte("starts_at", new Date(Date.now() - 6 * 3600e3).toISOString()).order("starts_at").limit(3)));
   const sugg = (mem.data || []).filter(m => m.id !== uid() && connState(conns.data, m.id).st === "none").slice(0, 4);
   return html`<div class="col" style="gap:14px">
     ${hide !== "people" && sugg.length > 0 && html`<div class="dk-card"><div class="dk-h"><h3>Membres à découvrir</h3><button class="link" onClick=${() => { UI.net = "all"; go("network"); }}>Voir tout</button></div>
@@ -2577,6 +2757,8 @@ function DeskRail({ hide }) {
         <button style="border:0;background:none;padding:0" onClick=${() => push("profile", { id: m.id })}><${Avatar} p=${m} size=${44} /></button>
         <span class="grow col" style="gap:6px;min-width:0"><button style="border:0;background:none;padding:0;text-align:left" onClick=${() => push("profile", { id: m.id })}><b class="small">${fullName(m)}</b><${Verified} s=${13} /><br /><span class="tiny muted">${jobLine(m)}</span></button>
           <button class="btn btn-line btn-sm" style="height:32px;align-self:flex-start;font-size:13px" onClick=${() => connect(m.id)}><${Icon} n="plus" s=${15} w=${2.4} />Se connecter</button></span></div>`)}</div>`}
+    ${hide !== "events" && (evs.data || []).length > 0 && html`<div class="dk-card"><div class="dk-h"><h3>Prochains événements</h3><button class="link" onClick=${() => { UI.opp = "events"; go("opps"); }}>Agenda</button></div>
+      ${evs.data.map(x => html`<button key=${x.id} class="row" style="gap:10px;padding:8px 0;border:0;background:none;width:100%;text-align:left" onClick=${() => push("event", { id: x.id })}><${EvDate} d=${x.starts_at} /><span class="grow col" style="gap:2px;min-width:0"><b class="small" style="line-height:1.3">${x.title}</b><span class="tiny muted">${hm(x.starts_at)} · ${evPlace(x) || x.kind}</span></span></button>`)}</div>`}
     ${hide !== "jobs" && (jobs.data || []).length > 0 && html`<div class="dk-card"><div class="dk-h"><h3>Offres d'emploi</h3><button class="link" onClick=${() => { UI.opp = "jobs"; go("opps"); }}>Toutes</button></div>
       ${jobs.data.map(j => html`<button key=${j.id} class="dk-job" onClick=${() => openSheet("job", { j })}><span class="logo-sq" style="width:40px;height:40px;background:var(--ink);font-size:14px">${initials(j.company)}</span><span class="grow" style="min-width:0"><b class="small">${j.title}</b><br /><span class="tiny muted">${j.company} · ${j.place}</span><br /><span class="pill pill-gold" style="margin-top:4px;height:20px;font-size:11px">${j.contract}</span></span></button>`)}</div>`}
     ${(prods.data || []).length > 0 && html`<div class="dk-card j-scope"><div class="dk-h"><${JoyauLogo} slogan=${false} /><button class="link" onClick=${() => go("joyau")}>La boutique</button></div>
@@ -3000,6 +3182,8 @@ function OverlayView({ o }) {
     case "notifs": return html`<${Notifs} />`;
     case "jobForm": return html`<${JobForm} edit=${o.edit} />`;
     case "servForm": return html`<${ServForm} edit=${o.edit} />`;
+    case "event": return isMember() || isAdmin() ? html`<${EventView} id=${o.id} />` : null;
+    case "eventForm": return isMember() ? html`<${EventForm} edit=${o.edit} />` : null;
     case "dealForm": return html`<${DealForm} edit=${o.edit} cat=${o.cat} />`;
     case "seekerForm": return isMember() ? html`<${SeekerForm} edit=${o.edit} />` : null;
     case "applyForm": return isMember() ? html`<${ApplyForm} j=${o.j} />` : null;

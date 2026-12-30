@@ -1359,5 +1359,154 @@ exception when duplicate_object then null; end $$;
 
 select 'bannieres plein ecran OK' as resultat;
 
+-- 30. Événements : agenda Force Chrétienne (date, lieu, participants, rappel la veille)
+create table if not exists public.events (
+  id uuid primary key default gen_random_uuid(),
+  author uuid not null references public.profiles(id) on delete cascade,
+  title text not null check (char_length(title) between 3 and 140),
+  kind text not null default 'Conférence',
+  description text not null default '',
+  starts_at timestamptz not null,
+  ends_at timestamptz,
+  mode text not null default 'place' check (mode in ('place','online')),
+  place text not null default '',
+  city text not null default '',
+  online_url text not null default '',
+  capacity integer check (capacity is null or capacity > 0),
+  image_url text not null default '',
+  reminded boolean not null default false,
+  created_at timestamptz not null default now(),
+  check (ends_at is null or ends_at >= starts_at)
+);
+create index if not exists events_starts_idx on public.events(starts_at);
+create table if not exists public.event_attendees (
+  event_id uuid not null references public.events(id) on delete cascade,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (event_id, user_id)
+);
+create index if not exists event_attendees_user_idx on public.event_attendees(user_id);
+alter table public.events enable row level security;
+alter table public.event_attendees enable row level security;
+drop policy if exists "voir les evenements" on public.events;
+create policy "voir les evenements" on public.events for select using (public.is_active() or public.is_admin());
+drop policy if exists "publier un evenement" on public.events;
+create policy "publier un evenement" on public.events for insert with check (author = auth.uid() and public.is_active());
+drop policy if exists "modifier son evenement" on public.events;
+create policy "modifier son evenement" on public.events for update using (author = auth.uid()) with check (author = auth.uid());
+drop policy if exists "supprimer un evenement" on public.events;
+create policy "supprimer un evenement" on public.events for delete using (author = auth.uid() or public.is_admin());
+drop policy if exists "voir les participants" on public.event_attendees;
+create policy "voir les participants" on public.event_attendees for select using (public.is_active() or public.is_admin());
+drop policy if exists "participer" on public.event_attendees;
+create policy "participer" on public.event_attendees for insert with check (user_id = auth.uid() and public.is_active());
+drop policy if exists "ne plus participer" on public.event_attendees;
+create policy "ne plus participer" on public.event_attendees for delete using (user_id = auth.uid() or public.is_admin());
+
+-- L'événement apparaît aussi dans le fil, sous forme de publication liée
+alter table public.posts add column if not exists event_id uuid references public.events(id) on delete cascade;
+create unique index if not exists posts_event_idx on public.posts(event_id) where event_id is not null;
+
+create or replace function public.event_when(t timestamptz) returns text
+language sql stable set search_path = public as $$
+  select (array['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi'])[extract(dow from t at time zone 'Africa/Abidjan')::int + 1]
+    || ' ' || extract(day from t at time zone 'Africa/Abidjan')::int
+    || ' ' || (array['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'])[extract(month from t at time zone 'Africa/Abidjan')::int]
+    || ' à ' || to_char(t at time zone 'Africa/Abidjan', 'HH24"h"MI');
+$$;
+
+create or replace function public.on_event_before() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if tg_op = 'INSERT' and new.starts_at < now() - interval '1 hour' then raise exception 'FC: La date de l''événement est déjà passée.'; end if;
+  if tg_op = 'UPDATE' and new.starts_at is distinct from old.starts_at then new.reminded := false; end if;
+  if tg_op = 'INSERT' then new.reminded := false; end if;
+  return new;
+end $$;
+drop trigger if exists trg_event_before on public.events;
+create trigger trg_event_before before insert or update on public.events for each row execute function public.on_event_before();
+
+create or replace function public.on_event_after() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare v_txt text;
+begin
+  if tg_op = 'DELETE' then
+    perform public.notify(a.user_id, 'event', 'L''événement « ' || old.title || ' » prévu le ' || public.event_when(old.starts_at) || ' a été annulé.', 'events')
+      from public.event_attendees a where a.event_id = old.id and a.user_id <> old.author and old.starts_at > now();
+    return old;
+  end if;
+  v_txt := new.title || case when new.description <> '' then E'\n\n' || new.description else '' end;
+  if tg_op = 'INSERT' then
+    insert into public.posts(author, kind, text, image_url, event_id) values (new.author, 'Événement', v_txt, new.image_url, new.id);
+  else
+    update public.posts set text = v_txt, image_url = new.image_url where event_id = new.id;
+    if new.starts_at is distinct from old.starts_at or new.place is distinct from old.place or new.city is distinct from old.city or new.mode is distinct from old.mode then
+      perform public.notify(a.user_id, 'event', 'L''événement « ' || new.title || ' » a changé : ' || public.event_when(new.starts_at)
+        || case when new.mode = 'online' then ', en ligne.' else ', ' || concat_ws(', ', nullif(new.place, ''), nullif(new.city, '')) || '.' end, 'event:' || new.id)
+        from public.event_attendees a where a.event_id = new.id and a.user_id <> new.author;
+    end if;
+  end if;
+  return new;
+end $$;
+drop trigger if exists trg_event_after on public.events;
+create trigger trg_event_after after insert or update on public.events for each row execute function public.on_event_after();
+drop trigger if exists trg_event_delete on public.events;
+create trigger trg_event_delete before delete on public.events for each row execute function public.on_event_after();
+
+create or replace function public.on_event_attend() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare e public.events%rowtype; v_n int;
+begin
+  select * into e from public.events where id = new.event_id for update;
+  if e.id is null then raise exception 'FC: Cet événement n''existe plus.'; end if;
+  if coalesce(e.ends_at, e.starts_at) < now() then raise exception 'FC: Cet événement est déjà passé.'; end if;
+  if e.capacity is not null then
+    select count(*) into v_n from public.event_attendees where event_id = new.event_id;
+    if v_n >= e.capacity then raise exception 'FC: Cet événement est complet.'; end if;
+  end if;
+  if e.author <> new.user_id then
+    perform public.notify(e.author, 'event', public.full_name(new.user_id) || ' participe à votre événement « ' || e.title || ' ».', 'event:' || e.id);
+  end if;
+  return new;
+end $$;
+drop trigger if exists trg_event_attend on public.event_attendees;
+create trigger trg_event_attend before insert on public.event_attendees for each row execute function public.on_event_attend();
+
+-- Rappel sur le téléphone la veille (tous les jours à 18h, heure d'Abidjan)
+create or replace function public.event_reminders() returns void
+language plpgsql security definer set search_path = public as $$
+declare e record;
+begin
+  for e in select * from public.events where not reminded and (starts_at at time zone 'Africa/Abidjan')::date = (now() at time zone 'Africa/Abidjan')::date + 1 loop
+    perform public.notify(u.uid, 'event', 'Rappel : « ' || e.title || ' », demain à ' || to_char(e.starts_at at time zone 'Africa/Abidjan', 'HH24"h"MI')
+      || case when e.mode = 'online' then ', en ligne.' else coalesce(', ' || nullif(concat_ws(', ', nullif(e.place, ''), nullif(e.city, '')), ''), '') || '.' end, 'event:' || e.id)
+      from (select user_id as uid from public.event_attendees where event_id = e.id union select e.author) u;
+    update public.events set reminded = true where id = e.id;
+  end loop;
+end $$;
+revoke execute on function public.event_reminders() from public, anon, authenticated;
+
+create or replace function public.on_notification_push() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare v_title text; v_url text;
+begin
+  v_title := case new.kind
+    when 'admin' then 'Force Chrétienne'
+    when 'person' then 'Mon réseau'
+    when 'comment' then 'Nouveau commentaire'
+    when 'like' then 'J''aime'
+    when 'job' then 'Opportunités'
+    when 'event' then 'Événements'
+    when 'joyau' then 'Joyau'
+    else 'Force Chrétienne' end;
+  v_url := case when new.kind = 'joyau' then '/joyau?open=' else '/?open=' end || coalesce(nullif(new.link, ''), 'notifs');
+  perform public.enqueue_push(new.user_id, v_title, new.text, v_url, new.id::text);
+  return new;
+end $$;
+
+create extension if not exists pg_cron;
+select cron.unschedule('fc-event-reminders') where exists (select 1 from cron.job where jobname = 'fc-event-reminders');
+select cron.schedule('fc-event-reminders', '0 18 * * *', 'select public.event_reminders()');
+
 -- Fin. Vérification : la requête suivante doit afficher les deux e-mails administrateurs.
 select email as administrateurs from public.admin_emails;

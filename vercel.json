@@ -3,7 +3,11 @@
     { "src": "/sw.js", "headers": { "Cache-Control": "no-cache" }, "continue": true },
     { "src": "/(index\\.html)?", "has": [{ "type": "host", "value": "www.joyau-ci.com" }], "dest": "/joyau.html" },
     { "src": "/(index\\.html)?", "has": [{ "type": "host", "value": "joyau-ci.com" }], "dest": "/joyau.html" },
+    { "src": "/robots\\.txt", "has": [{ "type": "host", "value": "www.joyau-ci.com" }], "dest": "/robots-joyau.txt" },
     { "handle": "filesystem" },
-    { "src": "/joyau/?", "dest": "/joyau.html" }
+    { "src": "/joyau/?", "dest": "/joyau.html" },
+    { "src": "/p/([^/]+)/?", "dest": "/api/joyau-page?t=p&k=$1" },
+    { "src": "/s/([^/]+)/?", "dest": "/api/joyau-page?t=s&k=$1" },
+    { "src": "/sitemap\\.xml", "dest": "/api/joyau-sitemap" }
   ]
 }

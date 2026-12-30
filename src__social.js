@@ -19,7 +19,7 @@ function TopBar() {
 }
 
 /* ---------- Fil ---------- */
-const POST_SEL = "*, author_p:profiles!posts_author_fkey(" + PROFILE_COLS + "), post_likes(user_id), comments(count)";
+const POST_SEL = "*, author_p:profiles!posts_author_fkey(" + PROFILE_COLS + "), post_likes(user_id), comments(count), ev:events(id,title,kind,starts_at,ends_at,mode,place,city,capacity,event_attendees(user_id))";
 function PostCard({ p }) {
   const [open, setOpen] = useState(false);
   const [txt, setTxt] = useState("");
@@ -41,10 +41,11 @@ function PostCard({ p }) {
       <button style="border:0;background:none;padding:0" aria-label=${"Profil de " + fullName(m)} onClick=${() => push("profile", { id: p.author })}><${Avatar} p=${m} size=${46} /></button>
       <span class="grow" style="min-width:0"><b style="font-size:15px">${fullName(m)}</b><${Verified} /><br /><span class="tiny muted">${jobLine(m)} · ${ago(p.created_at)}</span></span>
       ${p.kind !== "Publication" && html`<span class="pill pill-gold">${p.kind}</span>`}
-      ${p.author === uid() && html`<button class="icon-btn" style="width:34px;height:34px;background:none" aria-label="Modifier la publication" onClick=${() => push("compose", { edit: p })}><${Icon} n="edit" s=${17} c="#63666F" /></button>`}
-      ${(p.author === uid() || isAdmin()) && html`<button class="icon-btn" style="width:34px;height:34px;background:none" aria-label="Supprimer la publication" onClick=${del}><${Icon} n="trash" s=${17} c="#63666F" /></button>`}
+      ${p.author === uid() && !p.event_id && html`<button class="icon-btn" style="width:34px;height:34px;background:none" aria-label="Modifier la publication" onClick=${() => push("compose", { edit: p })}><${Icon} n="edit" s=${17} c="#63666F" /></button>`}
+      ${(p.author === uid() || isAdmin()) && !p.event_id && html`<button class="icon-btn" style="width:34px;height:34px;background:none" aria-label="Supprimer la publication" onClick=${del}><${Icon} n="trash" s=${17} c="#63666F" /></button>`}
     </div>
     <p class="txt">${p.text}</p>
+    ${p.ev && html`<button class="ev-mini" onClick=${() => push("event", { id: p.ev.id })}><${EvDate} d=${p.ev.starts_at} /><span class="grow col" style="gap:3px;min-width:0;text-align:left"><b class="small">${evDay(p.ev.starts_at)} · ${evTime(p.ev)}</b><span class="tiny muted">${evPlace(p.ev) || "Lieu à préciser"} · ${evCount(p.ev)} participant${evCount(p.ev) > 1 ? "s" : ""}</span></span><span class="btn btn-gold btn-sm" style="flex:none">${evPast(p.ev) ? "Voir" : evGoing(p.ev) ? "J'y vais" : "Je participe"}</span></button>`}
     ${p.image_url && html`<div class="media"><img src=${p.image_url} alt="Photo jointe à la publication" loading="lazy" /></div>`}
     <div class="row tiny muted" style="margin-top:10px;justify-content:space-between"><span>${nLikes} j'aime</span><span>${nCom} commentaire${nCom > 1 ? "s" : ""}</span></div>
     <div class="acts">
@@ -79,7 +80,7 @@ function HomeTab() {
     <div class="row" style="margin-top:12px;gap:8px">
       <button class="btn btn-ghost btn-sm grow" onClick=${() => push("compose", { kind: "Témoignage" })}><${Icon} n="star" s=${17} c="#8E6A1C" />Témoignage</button>
       <button class="btn btn-ghost btn-sm grow" onClick=${() => push("jobForm")}><${Icon} n="brief" s=${17} c="#8E6A1C" />Emploi</button>
-      <button class="btn btn-ghost btn-sm grow" onClick=${() => push("compose", { kind: "Événement" })}><${Icon} n="calendar" s=${17} c="#8E6A1C" />Événement</button>
+      <button class="btn btn-ghost btn-sm grow" onClick=${() => push("eventForm")}><${Icon} n="calendar" s=${17} c="#8E6A1C" />Événement</button>
     </div>
     ${S.me && !S.me.secteur && html`<div class="card row" style="margin-top:12px;gap:12px;background:var(--gold-soft);border-color:var(--gold-line)"><span class="ic" style="width:40px;height:40px;border-radius:12px;background:#fff;display:flex;align-items:center;justify-content:center;flex:none"><${Icon} n="brief" s=${20} c="#8E6A1C" /></span><span class="grow small" style="line-height:1.45"><b>Complétez votre profil</b><br />Indiquez votre domaine d'activité pour que les membres sachent ce que vous faites.</span><button class="btn btn-ink btn-sm" onClick=${() => push("editProfile")}>Compléter</button></div>`}
     ${!UI.pushHidden && html`<div style="margin-top:12px;position:relative"><${PushCard} compact onDone=${() => { UI.pushHidden = true; }} /></div>`}
@@ -113,7 +114,7 @@ function Compose({ kind: k0, edit }) {
     <${OvHead} title=${edit ? "Modifier la publication" : "Nouvelle publication"} right=${html`<${Busy} on=${busy} cls="btn btn-gold btn-sm" disabled=${!text.trim()} onClick=${publish}>${edit ? "Enregistrer" : "Publier"}<//>`} />
     <div class="ov-body col" style="gap:16px">
       <div class="row"><${Avatar} p=${S.me} size=${46} /><span><b>${fullName(S.me)}</b><br /><span class="tiny muted">Visible par tous les membres</span></span></div>
-      <div class="chips" style="margin:0;padding:0">${["Publication", "Témoignage", "Événement", "Annonce"].map(x => html`<button key=${x} class=${"chip" + (x === kind ? " on" : "")} onClick=${() => setKind(x)}>${x}</button>`)}</div>
+      <div class="chips" style="margin:0;padding:0">${["Publication", "Témoignage", "Annonce"].concat(e0.kind === "Événement" ? ["Événement"] : []).map(x => html`<button key=${x} class=${"chip" + (x === kind ? " on" : "")} onClick=${() => setKind(x)}>${x}</button>`)}</div>
       <textarea id="compose-text" class="input" style="min-height:170px;font-size:16.5px;border:0;padding:4px 0" value=${text} onInput=${e => setText(e.target.value)} placeholder=${kind === "Témoignage" ? "Racontez ce que Dieu a fait dans votre vie professionnelle…" : kind === "Événement" ? "Quoi, où, quand ? Comment s'inscrire ?" : "De quoi voulez-vous parler ?"}></textarea>
       ${prev ? html`<div style="position:relative"><img src=${prev} alt="Aperçu" style="width:100%;border-radius:16px;display:block" /><button class="icon-btn" aria-label="Retirer la photo" style="position:absolute;top:8px;right:8px;background:#fff" onClick=${() => { setImg(null); setPrev(""); }}><${Icon} n="close" /></button></div>`
         : html`<${Upload} id="compose-img" icon="photo" label="Ajouter une photo" sub="Facultatif" max=${1400} onFile=${(b, u) => { setImg(b); setPrev(u); }} />`}
@@ -298,8 +299,8 @@ function NewMsgSheet() {
 function Notifs() {
   const n = useData("notifs", () => q(sb.from("notifications").select("*").eq("user_id", uid()).order("created_at", { ascending: false }).limit(80)));
   useEffect(() => () => { sb.from("notifications").update({ read: true }).eq("user_id", uid()).eq("read", false).then(() => { delete CACHE.unread; refresh(); }); }, []);
-  const ic = { admin: "shield", person: "users", joyau: "store", comment: "comment", job: "brief", like: "like" };
-  const open = x => { const l = x.link || ""; if (l.startsWith("profile:")) push("profile", { id: l.slice(8) }); else if (l === "network") go("network"); else if (l === "opps") { UI.opp = "jobs"; go("opps"); } else if (l === "home") go("home"); else if (l === "admin" && isAdmin()) { UI.stack = []; push("admin"); } else if (l === "shop") { UI.stack = []; push("shop"); } };
+  const ic = { admin: "shield", person: "users", joyau: "store", comment: "comment", job: "brief", like: "like", event: "calendar" };
+  const open = x => { const l = x.link || ""; if (l.startsWith("profile:")) push("profile", { id: l.slice(8) }); else if (l.startsWith("event:")) push("event", { id: l.slice(6) }); else if (l === "events") { UI.opp = "events"; go("opps"); } else if (l === "network") go("network"); else if (l === "opps") { UI.opp = "jobs"; go("opps"); } else if (l === "home") go("home"); else if (l === "admin" && isAdmin()) { UI.stack = []; push("admin"); } else if (l === "shop") { UI.stack = []; push("shop"); } };
   return html`<div class="overlay">
     <${OvHead} title="Notifications" right=${html`<button class="link" onClick=${async () => { await sb.from("notifications").update({ read: true }).eq("user_id", uid()); delete CACHE.unread; refresh(); }}>Tout lu</button>`} />
     <div class="ov-body" style="padding-top:4px">
